@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SiteSort</title>
+  <link rel="stylesheet" href="../shared/ui.css" />
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header class="popup-head">
+    <div class="popup-title-group">
+      <div class="popup-name">SiteSort</div>
+      <div class="popup-sub" id="statusLabel">Sorting every download</div>
+    </div>
+
+    <div class="head-actions">
+      <label class="switch" title="Enable / pause auto-sorting">
+        <input type="checkbox" id="masterToggle" />
+        <span class="slider"></span>
+      </label>
+      <button type="button" class="icon-btn" id="gearBtn" title="Settings" aria-label="Settings">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="sep"></div>
+
+  <section class="popup-section">
+    <span class="popup-label">Pause</span>
+    <div class="pause-row" id="pauseRow">
+      <button type="button" class="pause-btn" data-pause="15m" data-ms="900000">15 min</button>
+      <button type="button" class="pause-btn" data-pause="1h" data-ms="3600000">1 hour</button>
+      <button type="button" class="pause-btn" data-pause="restart" data-ms="0">Restart</button>
+    </div>
+  </section>
+
+  <div class="sep"></div>
+
+  <section class="popup-section">
+    <div class="site-head">
+      <span class="site-domain-text" id="activeDomain">No active website</span>
+      <span id="rulePill" class="rule-text">Default</span>
+    </div>
+    <div class="radio-pills" id="overrideMode">
+      <button type="button" class="radio-pill" data-mode="default">Default</button>
+      <button type="button" class="radio-pill" data-mode="custom">Custom</button>
+      <button type="button" class="radio-pill" data-mode="ignore">Ignore</button>
+    </div>
+    <input id="customTplInput" class="input mono custom-tpl-input hidden" type="text" placeholder="{site}/{type}/{year}" />
+    <div class="mini-path" id="miniPath"></div>
+  </section>
+
+  <div class="sep"></div>
+
+  <section class="recent-section">
+    <div class="section-row recent-header">
+      <span class="popup-label">Recent</span>
+      <button type="button" class="text-link hidden" id="clearRecentBtn">Clear</button>
+    </div>
+    <div class="recent-list" id="recentList"></div>
+  </section>
+
+  <div class="sep"></div>
+
+  <footer class="footer-row">
+    <button type="button" class="menu-action" id="openOptionsBtn">
+      <span>Settings…</span>
+      <span class="menu-arrow">→</span>
+    </button>
+  </footer>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

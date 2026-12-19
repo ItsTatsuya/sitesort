@@ -1,0 +1,265 @@
+body {
+  width: 316px;
+  padding: 0;
+  background: var(--surface);
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+}
+
+.popup-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px 10px;
+}
+
+.popup-title-group {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.popup-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+.popup-sub {
+  font-size: 11px;
+  color: var(--ink-tertiary);
+}
+
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.sep {
+  height: 1px;
+  background: var(--line-subtle);
+  margin: 0;
+}
+
+.popup-section {
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.section-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.popup-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-tertiary);
+}
+
+.text-link {
+  border: 0;
+  background: transparent;
+  color: var(--ink-tertiary);
+  font-family: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  padding: 0;
+}
+
+.text-link:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.pause-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.pause-btn {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink-secondary);
+  font-family: inherit;
+  font-size: 11.5px;
+  padding: 4px 6px;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.pause-btn:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.pause-btn.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 500;
+}
+
+/* Current tab — flat, no nested card box */
+.site-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.site-domain-text {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.rule-text {
+  font-size: 11px;
+  color: var(--ink-tertiary);
+  flex-shrink: 0;
+}
+
+.rule-text.custom {
+  color: var(--accent);
+}
+
+.rule-text.ignore {
+  color: var(--danger);
+}
+
+.custom-tpl-input {
+  min-height: 27px;
+  padding: 4px 7px;
+  font-size: 11.5px;
+  background: var(--bg);
+}
+
+.mini-path {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: var(--ink-secondary);
+  word-break: break-all;
+}
+
+/* Recent downloads — native menu rows */
+.recent-section {
+  padding: 8px 6px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.recent-header {
+  padding: 0 8px;
+}
+
+.recent-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 230px;
+  overflow-y: auto;
+}
+
+.recent-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--radius);
+}
+
+.recent-item:hover {
+  background: var(--hover);
+}
+
+.recent-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.recent-file {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.recent-dest {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.recent-empty {
+  font-size: 11.5px;
+  color: var(--ink-tertiary);
+  padding: 10px 8px;
+}
+
+.folder-btn {
+  opacity: 0.55;
+  width: 24px;
+  height: 24px;
+}
+
+.recent-item:hover .folder-btn,
+.folder-btn:focus-visible {
+  opacity: 1;
+}
+
+/* Menu-style footer action */
+.footer-row {
+  padding: 4px 6px 6px;
+}
+
+.menu-action {
+  appearance: none;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  padding: 7px 8px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.menu-action:hover {
+  background: var(--hover);
+}
+
+.menu-arrow {
+  color: var(--ink-tertiary);
+  font-size: 12px;
+}

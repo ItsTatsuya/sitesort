@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SiteSort — Settings</title>
+  <link rel="stylesheet" href="../shared/ui.css" />
+  <link rel="stylesheet" href="options.css" />
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-top">
+        <div class="brand">
+          <span class="brand-name">SiteSort</span>
+          <span class="brand-ver">1.0</span>
+        </div>
+
+        <nav class="nav" role="tablist" aria-label="Settings sections">
+          <button class="nav-item active" role="tab" type="button" data-tab="options" aria-selected="true">
+            <span>General</span>
+          </button>
+          <button class="nav-item" role="tab" type="button" data-tab="rules" aria-selected="false">
+            <span>Site Rules</span>
+            <span class="nav-count" id="rulesCount">0</span>
+          </button>
+          <button class="nav-item" role="tab" type="button" data-tab="types" aria-selected="false">
+            <span>File Types</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="sidebar-foot">
+        <button id="globalStatusBtn" class="global-toggle" type="button" title="Toggle auto-sorting">
+          <span class="global-dot"></span>
+          <span id="globalStatusText">Auto-sort On</span>
+        </button>
+        <div class="sidebar-hint">Saves relative subfolders inside Firefox's Downloads directory.</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="content">
+        <header class="page-head">
+          <h1 class="page-title" id="pageTitle">General</h1>
+          <span class="today-label" id="todayBadge"></span>
+        </header>
+
+        <!-- Plain breadcrumb destination preview -->
+        <section id="previewCard" class="preview-block">
+          <div class="preview-head">
+            <span class="preview-eyebrow">Destination preview</span>
+            <div class="select-wrap preview-select-wrap">
+              <select id="sampleSelect" class="select" aria-label="Sample download to preview"></select>
+            </div>
+          </div>
+
+          <div id="pathBar" class="path-line" aria-live="polite"></div>
+
+          <div class="preview-foot">
+            <span id="previewSource"></span>
+            <span id="previewBadge" class="preview-note ok">Default template</span>
+          </div>
+
+          <div id="treeStrip" class="preview-examples"></div>
+        </section>
+
+        <!-- GENERAL -->
+        <section id="tab-options" class="view-pane">
+          <div class="section">
+            <h2 class="section-title">Folder template</h2>
+
+            <div class="preset-row" id="presetGroup"></div>
+
+            <div class="template-grid">
+              <div class="inline-field">
+                <label class="field-label" for="templateInput">Subfolder path</label>
+                <input id="templateInput" class="input mono" type="text" placeholder="{site}/{year}/{month}/{day}" />
+              </div>
+              <div class="inline-field">
+                <label class="field-label" for="baseFolderInput">Base folder (optional)</label>
+                <input id="baseFolderInput" class="input mono" type="text" placeholder="Downloads root" />
+              </div>
+            </div>
+
+            <div class="token-row" id="tokenRow">
+              <span>Insert:</span>
+            </div>
+          </div>
+
+          <div class="section">
+            <h2 class="section-title">Website folders</h2>
+
+            <div class="check-list">
+              <label class="check-row">
+                <input type="checkbox" class="check" id="optStripWww" />
+                <span class="check-copy">
+                  <span class="check-title">Strip <code>www.</code> prefix</span>
+                  <span class="check-desc">Saves <code>www.arxiv.org</code> under <code>arxiv.org</code>.</span>
+                </span>
+              </label>
+
+              <label class="check-row">
+                <input type="checkbox" class="check" id="optKeepSub" />
+                <span class="check-copy">
+                  <span class="check-title">Keep subdomains</span>
+                  <span class="check-desc">Separates <code>docs.github.com</code> from <code>github.com</code>.</span>
+                </span>
+              </label>
+
+              <label class="check-row">
+                <input type="checkbox" class="check" id="optLowercase" />
+                <span class="check-copy">
+                  <span class="check-title">Lowercase folder names</span>
+                  <span class="check-desc">Keeps folder casing consistent across sites.</span>
+                </span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-label">
+                <label for="optDotStyle">Dots in hostnames</label>
+              </div>
+              <div class="select-wrap">
+                <select id="optDotStyle" class="select">
+                  <option value="dot">Keep dots (github.com)</option>
+                  <option value="hyphen">Hyphens (github-com)</option>
+                  <option value="underscore">Underscores (github_com)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-label">
+                <label for="optFallback">Unknown site folder</label>
+                <span class="setting-help">Used when no referrer or URL host is available.</span>
+              </div>
+              <input id="optFallback" class="input mono" type="text" placeholder="_unsorted" />
+            </div>
+          </div>
+
+          <div class="section">
+            <h2 class="section-title">Dates &amp; file types</h2>
+
+            <div class="setting-row">
+              <div class="setting-label">
+                <label for="optDateLayout">Date grouping</label>
+              </div>
+              <div class="select-wrap">
+                <select id="optDateLayout" class="select">
+                  <option value="nested">Nested (YYYY / MM / DD)</option>
+                  <option value="single">Single folder (YYYY-MM-DD)</option>
+                  <option value="ym">Year / Month (YYYY / MM)</option>
+                  <option value="none">No date folder</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-label">
+                <label for="optMonthFmt">Month label</label>
+              </div>
+              <div class="select-wrap">
+                <select id="optMonthFmt" class="select">
+                  <option value="num">Numeric (12)</option>
+                  <option value="num-short">Number + short (12-Dec)</option>
+                  <option value="short">Short name (Dec)</option>
+                  <option value="full">Full name (December)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="check-list">
+              <label class="check-row">
+                <input type="checkbox" class="check" id="optUseType" />
+                <span class="check-copy">
+                  <span class="check-title">Group by file type subfolder</span>
+                  <span class="check-desc">Adds categories such as Images, Documents, or Archives.</span>
+                </span>
+              </label>
+
+              <label class="check-row">
+                <input type="checkbox" class="check" id="optZeroPad" />
+                <span class="check-copy">
+                  <span class="check-title">Zero-pad day numbers</span>
+                  <span class="check-desc">Use <code>05</code> instead of <code>5</code> for chronological sorting.</span>
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <div class="section">
+            <h2 class="section-title">Conflicts &amp; safety</h2>
+
+            <div class="setting-row">
+              <div class="setting-label">
+                <span class="setting-name">Existing filename</span>
+              </div>
+              <div class="radio-pills" id="conflictGroup">
+                <button type="button" class="radio-pill" data-conflict="uniquify">Rename (1)</button>
+                <button type="button" class="radio-pill" data-conflict="overwrite">Overwrite</button>
+                <button type="button" class="radio-pill" data-conflict="prompt">Ask</button>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-label">
+                <label for="optMinKb">Skip files smaller than</label>
+                <span class="setting-help">Leave tiny files in Downloads root.</span>
+              </div>
+              <div class="inline-kb">
+                <input id="optMinKb" class="input" type="number" min="0" />
+                <span class="unit">KB</span>
+              </div>
+            </div>
+
+            <div class="check-list">
+              <label class="check-row">
+                <input type="checkbox" class="check" id="optSkipBlob" />
+                <span class="check-copy">
+                  <span class="check-title">Skip <code>blob:</code> and <code>data:</code> URLs</span>
+                  <span class="check-desc">Prevents interrupting files generated inside web pages.</span>
+                </span>
+              </label>
+
+              <label class="check-row">
+                <input type="checkbox" class="check" id="optPrivate" />
+                <span class="check-copy">
+                  <span class="check-title">Sort Private Browsing downloads</span>
+                  <span class="check-desc">Also allow SiteSort in <code>about:addons</code> private window settings.</span>
+                </span>
+              </label>
+
+              <label class="check-row">
+                <input type="checkbox" class="check" id="optNotify" />
+                <span class="check-copy">
+                  <span class="check-title">Show notification after sorting</span>
+                </span>
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <!-- SITE RULES -->
+        <section id="tab-rules" class="view-pane hidden">
+          <div class="section">
+            <h2 class="section-title">Overrides</h2>
+            <p class="section-desc">First matching rule wins. Supports wildcards like <code>*.notion.so</code>. Custom templates still respect Base Folder if set.</p>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th style="width:36px;">On</th>
+                    <th>Pattern</th>
+                    <th style="width:76px;">Action</th>
+                    <th>Template</th>
+                    <th style="width:60px; text-align:right;"></th>
+                  </tr>
+                </thead>
+                <tbody id="rulesBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="section">
+            <h2 class="section-title">Add rule</h2>
+            <div class="add-rule-grid">
+              <div class="inline-field">
+                <label class="field-label" for="newRulePattern">Site pattern</label>
+                <input id="newRulePattern" class="input mono" type="text" placeholder="*.reddit.com" />
+              </div>
+              <div class="inline-field">
+                <label class="field-label" for="newRuleAction">Action</label>
+                <div class="select-wrap">
+                  <select id="newRuleAction" class="select">
+                    <option value="custom">Custom</option>
+                    <option value="ignore">Ignore</option>
+                  </select>
+                </div>
+              </div>
+              <div class="inline-field">
+                <label class="field-label" for="newRuleTemplate">Template</label>
+                <input id="newRuleTemplate" class="input mono" type="text" value="{site}/{type}/{year}-{month}" />
+              </div>
+              <button type="button" class="btn primary" id="addRuleBtn">Add</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- FILE TYPES -->
+        <section id="tab-types" class="view-pane hidden">
+          <div class="section">
+            <p class="section-desc" style="margin-top:0;">Used when your template contains <code>{type}</code>. Uncheck a category to route its files to <code>Other</code>.</p>
+
+            <div class="test-row">
+              <div class="inline-field">
+                <label class="field-label" for="testExtInput">Check a filename</label>
+                <input id="testExtInput" class="input mono" type="text" placeholder="wallpaper.webp" value="release-v2.4.zip" />
+              </div>
+              <div id="testExtResult" class="test-result">Matches: Archives</div>
+            </div>
+
+            <div class="type-list" id="typeGrid"></div>
+          </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="action-bar">
+          <div class="btn-group">
+            <button type="button" class="btn ghost" id="resetBtn">Reset defaults</button>
+            <button type="button" class="btn ghost" id="importBtn">Import JSON</button>
+            <button type="button" class="btn ghost" id="exportBtn">Export JSON</button>
+            <input id="importFileInput" type="file" accept="application/json,.json" class="hidden" />
+          </div>
+          <div class="btn-group">
+            <span id="saveToast" class="toast" role="status">Saved</span>
+            <button type="button" class="btn primary" id="saveBtn">Save changes</button>
+          </div>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="options.js"></script>
+</body>
+</html>

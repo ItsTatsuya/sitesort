@@ -1,0 +1,2212 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SiteSort — Firefox Download Organizer UI Mockup</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--foreground);
+    }
+
+    .app {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Top control bar */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .segmented {
+      display: inline-flex;
+      align-items: center;
+      background: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 3px;
+      gap: 2px;
+      max-width: 100%;
+      overflow-x: auto;
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--muted-foreground);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 11px;
+      border-radius: calc(var(--radius) - 2px);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .seg-btn:hover {
+      color: var(--foreground);
+    }
+
+    .seg-btn.active {
+      background: var(--card);
+      color: var(--card-foreground);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+    }
+
+    .seg-btn:focus-visible,
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible {
+      outline: 2px solid var(--ring);
+      outline-offset: 1px;
+    }
+
+    .status-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--card-foreground);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--success);
+      flex-shrink: 0;
+    }
+
+    .status-pill.paused .status-dot {
+      background: var(--warning);
+    }
+
+    .brand-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--foreground);
+      padding-right: 4px;
+    }
+
+    .brand-icon {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: var(--primary);
+      color: var(--primary-foreground);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* Cards */
+    .card {
+      background: var(--card);
+      color: var(--card-foreground);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--card-foreground);
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .card-subtitle {
+      font-size: 11.5px;
+      color: var(--muted-foreground);
+      margin: 0;
+    }
+
+    /* Live Preview */
+    .preview-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .preview-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .preview-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted-foreground);
+    }
+
+    .preview-select {
+      font-family: inherit;
+      font-size: 12px;
+      color: var(--foreground);
+      background: var(--background);
+      border: 1px solid var(--border);
+      border-radius: calc(var(--radius) - 2px);
+      padding: 4px 8px;
+      max-width: 100%;
+    }
+
+    .path-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+      background: var(--code-background);
+      border: 1px solid var(--border);
+      border-radius: calc(var(--radius) - 2px);
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    .path-seg {
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: var(--secondary);
+      color: var(--secondary-foreground);
+      word-break: break-all;
+    }
+
+    .path-seg.root {
+      background: transparent;
+      color: var(--muted-foreground);
+      padding-left: 0;
+    }
+
+    .path-seg.site {
+      background: var(--accent-surface);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .path-seg.date {
+      background: var(--secondary);
+      color: var(--foreground);
+    }
+
+    .path-seg.type {
+      background: var(--warning-surface);
+      color: var(--warning);
+    }
+
+    .path-seg.file {
+      background: transparent;
+      color: var(--foreground);
+      font-weight: 600;
+    }
+
+    .path-seg.ignored {
+      background: var(--destructive-surface);
+      color: var(--destructive);
+    }
+
+    .path-sep {
+      color: var(--muted-foreground);
+      user-select: none;
+    }
+
+    .preview-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--muted-foreground);
+    }
+
+    .rule-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 500;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-surface);
+      color: var(--accent);
+    }
+
+    .rule-badge.warn {
+      background: var(--warning-surface);
+      color: var(--warning);
+    }
+
+    .rule-badge.danger {
+      background: var(--destructive-surface);
+      color: var(--destructive);
+    }
+
+    .rule-badge.ok {
+      background: var(--secondary);
+      color: var(--success);
+    }
+
+    /* Mini folder tree */
+    .tree-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 8px;
+      padding-top: 4px;
+      border-top: 1px dashed var(--border);
+    }
+
+    .tree-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted-foreground);
+      min-width: 0;
+    }
+
+    .tree-item strong {
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--foreground);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tree-item span {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Two-column options grid */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    @media (max-width: 640px) {
+      .grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .span-2 {
+      grid-column: 1 / -1;
+    }
+
+    /* Form elements */
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field label {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--muted-foreground);
+    }
+
+    .input,
+    .select {
+      width: 100%;
+      font-family: inherit;
+      font-size: 12.5px;
+      color: var(--foreground);
+      background: var(--background);
+      border: 1px solid var(--border);
+      border-radius: calc(var(--radius) - 2px);
+      padding: 6px 9px;
+      min-height: 32px;
+    }
+
+    .input.mono {
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.92em;
+      background: var(--muted);
+      padding: 1px 4px;
+      border-radius: 4px;
+    }
+
+    .select-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .select-wrap .select,
+    .select-wrap .preview-select {
+      appearance: none;
+      -webkit-appearance: none;
+      padding-right: 28px;
+      cursor: pointer;
+    }
+
+    .select-wrap::after {
+      content: "";
+      position: absolute;
+      right: 10px;
+      width: 6px;
+      height: 6px;
+      border-right: 1.5px solid var(--muted-foreground);
+      border-bottom: 1.5px solid var(--muted-foreground);
+      transform: translateY(-2px) rotate(45deg);
+      pointer-events: none;
+    }
+
+    .field-row {
+      display: grid;
+      grid-template-columns: 1.8fr 1fr;
+      gap: 10px;
+    }
+
+    @media (max-width: 560px) {
+      .field-row {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Preset & token chips */
+    .chip-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--secondary);
+      color: var(--secondary-foreground);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 4px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: border-color 0.12s ease, background 0.12s ease;
+    }
+
+    .chip:hover {
+      border-color: var(--ring);
+    }
+
+    .chip.active {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+
+    .chip.token {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      border-radius: calc(var(--radius) - 2px);
+      background: var(--background);
+      color: var(--foreground);
+      padding: 3px 7px;
+    }
+
+    .chip.token:hover {
+      background: var(--accent-surface);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .token-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .token-hint {
+      font-size: 11px;
+      color: var(--muted-foreground);
+      margin-right: 2px;
+    }
+
+    /* Toggle rows */
+    .toggle-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .toggle-text {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+    }
+
+    .toggle-title {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--card-foreground);
+    }
+
+    .toggle-desc {
+      font-size: 11px;
+      color: var(--muted-foreground);
+    }
+
+    /* Switch control */
+    .switch {
+      position: relative;
+      width: 34px;
+      height: 19px;
+      flex-shrink: 0;
+      display: inline-block;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+      position: absolute;
+    }
+
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.16s ease, border-color 0.16s ease;
+    }
+
+    .slider::before {
+      content: "";
+      position: absolute;
+      width: 13px;
+      height: 13px;
+      left: 2px;
+      top: 2px;
+      border-radius: 50%;
+      background: var(--foreground);
+      opacity: 0.72;
+      transition: transform 0.16s ease, background 0.16s ease, opacity 0.16s ease;
+    }
+
+    .switch input:checked + .slider {
+      background: var(--primary);
+      border-color: var(--primary);
+    }
+
+    .switch input:checked + .slider::before {
+      transform: translateX(15px);
+      background: var(--primary-foreground);
+      opacity: 1;
+    }
+
+    .switch input:focus-visible + .slider {
+      outline: 2px solid var(--ring);
+      outline-offset: 2px;
+    }
+
+    /* Mini radio pills */
+    .radio-pills {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 4px;
+      background: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: calc(var(--radius) - 2px);
+      padding: 3px;
+    }
+
+    .radio-pill {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--muted-foreground);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 5px 6px;
+      border-radius: calc(var(--radius) - 4px);
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .radio-pill.active {
+      background: var(--card);
+      color: var(--card-foreground);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+    }
+
+    .inline-kb {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .inline-kb input {
+      width: 58px;
+      padding: 4px 6px;
+      min-height: 26px;
+      font-size: 12px;
+      text-align: right;
+    }
+
+    /* Footer bar */
+    .footer-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 12px 16px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--secondary);
+      color: var(--secondary-foreground);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: calc(var(--radius) - 2px);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn:hover {
+      border-color: var(--ring);
+    }
+
+    .btn.primary {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+
+    .btn.ghost {
+      background: transparent;
+      color: var(--muted-foreground);
+    }
+
+    .btn.danger {
+      background: transparent;
+      color: var(--destructive);
+      border-color: transparent;
+      padding: 4px 7px;
+    }
+
+    .btn.danger:hover {
+      background: var(--destructive-surface);
+    }
+
+    .btn.sm {
+      padding: 4px 9px;
+      font-size: 11.5px;
+    }
+
+    .toast {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--success);
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+    }
+
+    /* Popup Mockup view */
+    .popup-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 344px) minmax(0, 1fr);
+      gap: 14px;
+      align-items: start;
+    }
+
+    @media (max-width: 680px) {
+      .popup-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .ff-popup-shell {
+      background: var(--popover);
+      color: var(--popover-foreground);
+      border: 1px solid var(--border);
+      border-radius: calc(var(--radius) + 2px);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+      max-width: 344px;
+      width: 100%;
+    }
+
+    .popup-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .popup-brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .popup-brand-name {
+      font-size: 13.5px;
+      font-weight: 600;
+      line-height: 1.2;
+    }
+
+    .popup-brand-sub {
+      font-size: 11px;
+      color: var(--muted-foreground);
+    }
+
+    .icon-btn {
+      appearance: none;
+      width: 28px;
+      height: 28px;
+      border-radius: calc(var(--radius) - 2px);
+      border: 1px solid var(--border);
+      background: var(--background);
+      color: var(--foreground);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--ring);
+    }
+
+    .popup-section {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .popup-label {
+      font-size: 10.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted-foreground);
+    }
+
+    .pause-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .active-site-box {
+      background: var(--background);
+      border: 1px solid var(--border);
+      border-radius: calc(var(--radius) - 2px);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .site-domain {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-weight: 600;
+      font-size: 12.5px;
+    }
+
+    .mini-path {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--foreground);
+      background: var(--code-background);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 6px 8px;
+      word-break: break-all;
+    }
+
+    .recent-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .recent-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: calc(var(--radius) - 2px);
+      background: var(--background);
+      border: 1px solid var(--border);
+    }
+
+    .recent-info {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .recent-file {
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .recent-dest {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--muted-foreground);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Rules table */
+    .table-wrap {
+      overflow-x: auto;
+      width: 100%;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      min-width: 480px;
+    }
+
+    th {
+      text-align: left;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted-foreground);
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .mono-cell {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+    }
+
+    .add-rule-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr 1.6fr auto;
+      gap: 8px;
+      align-items: end;
+    }
+
+    @media (max-width: 640px) {
+      .add-rule-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* File type cards */
+    .type-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    @media (max-width: 600px) {
+      .type-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .type-card {
+      background: var(--background);
+      border: 1px solid var(--border);
+      border-radius: calc(var(--radius) - 2px);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .ext-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .ext-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: var(--secondary);
+      color: var(--secondary-foreground);
+    }
+
+    .ext-chip button {
+      border: 0;
+      background: transparent;
+      color: var(--muted-foreground);
+      cursor: pointer;
+      padding: 0;
+      line-height: 1;
+      font-size: 12px;
+    }
+
+    .ext-chip button:hover {
+      color: var(--destructive);
+    }
+
+    .ext-add {
+      display: flex;
+      gap: 6px;
+    }
+
+    .ext-add .input {
+      min-height: 26px;
+      padding: 3px 7px;
+      font-size: 11.5px;
+    }
+
+    .type-card.matched {
+      border-color: var(--accent);
+      background: var(--accent-surface);
+    }
+
+    .note-box {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: calc(var(--radius) - 2px);
+      background: var(--secondary);
+      color: var(--muted-foreground);
+      font-size: 11.5px;
+    }
+
+    .note-box strong {
+      color: var(--foreground);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--border);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Navigation & live status -->
+    <div class="topbar">
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <span class="brand-tag">
+          <span class="brand-icon" aria-hidden="true">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+              <path d="M12 11v6"/>
+              <path d="m9 14 3 3 3-3"/>
+            </svg>
+          </span>
+          SiteSort
+        </span>
+        <div class="segmented" role="tablist" aria-label="Extension UI views">
+          <button class="seg-btn active" role="tab" data-tab="options" aria-selected="true">Options Page</button>
+          <button class="seg-btn" role="tab" data-tab="popup" aria-selected="false">Toolbar Popup</button>
+          <button class="seg-btn" role="tab" data-tab="rules" aria-selected="false">Site Rules (<span id="rulesCount">4</span>)</button>
+          <button class="seg-btn" role="tab" data-tab="types" aria-selected="false">File Types</button>
+        </div>
+      </div>
+
+      <div class="status-wrap">
+        <button id="globalStatusBtn" class="status-pill" type="button" title="Toggle auto-sorting">
+          <span class="status-dot"></span>
+          <span id="globalStatusText">Auto-sort On</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Shared live destination preview (Options & Rules tabs) -->
+    <div id="previewCard" class="preview-card">
+      <div class="preview-top">
+        <span class="preview-label">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+          Live Path Preview
+        </span>
+        <div class="select-wrap">
+          <select id="sampleSelect" class="preview-select" aria-label="Sample download to preview"></select>
+        </div>
+      </div>
+
+      <div id="pathBar" class="path-bar" aria-live="polite"></div>
+
+      <div class="preview-meta">
+        <span id="previewSource"></span>
+        <span id="previewBadge" class="rule-badge">Default template</span>
+      </div>
+
+      <div id="treeStrip" class="tree-strip"></div>
+    </div>
+
+    <!-- TAB 1: OPTIONS PAGE -->
+    <section id="tab-options" class="view-pane" style="display:flex; flex-direction:column; gap:12px;">
+      <!-- Folder structure card -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Folder Structure &amp; Template</h2>
+            <p class="card-subtitle">Choose a preset or compose any subfolder hierarchy inside Firefox's Downloads folder.</p>
+          </div>
+          <span class="rule-badge ok">Date: Dec 19, 2026</span>
+        </div>
+
+        <div class="chip-group" id="presetGroup"></div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="templateInput">Path Template</label>
+            <input id="templateInput" class="input mono" type="text" value="{site}/{year}/{month}/{day}" />
+          </div>
+          <div class="field">
+            <label for="baseFolderInput">Base Folder (optional)</label>
+            <input id="baseFolderInput" class="input mono" type="text" value="Sorted" placeholder="(Downloads root)" />
+          </div>
+        </div>
+
+        <div class="token-row">
+          <span class="token-hint">Insert token:</span>
+          <button type="button" class="chip token" data-token="{site}">{site}</button>
+          <button type="button" class="chip token" data-token="{domain}">{domain}</button>
+          <button type="button" class="chip token" data-token="{year}">{year}</button>
+          <button type="button" class="chip token" data-token="{month}">{month}</button>
+          <button type="button" class="chip token" data-token="{month_name}">{month_name}</button>
+          <button type="button" class="chip token" data-token="{day}">{day}</button>
+          <button type="button" class="chip token" data-token="{type}">{type}</button>
+          <button type="button" class="chip token" data-token="{ext}">{ext}</button>
+        </div>
+      </div>
+
+      <!-- Website & Date options side by side -->
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Website Folder Formatting</h2>
+          </div>
+
+          <div class="toggle-list">
+            <div class="toggle-row">
+              <div class="toggle-text">
+                <span class="toggle-title">Strip <code>www.</code> prefix</span>
+                <span class="toggle-desc">www.arxiv.org → arxiv.org</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="optStripWww" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-row">
+              <div class="toggle-text">
+                <span class="toggle-title">Keep subdomains</span>
+                <span class="toggle-desc">docs.github.com vs github.com</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="optKeepSub" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-row">
+              <div class="toggle-text">
+                <span class="toggle-title">Lowercase folder names</span>
+                <span class="toggle-desc">Consistent naming across OSes</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="optLowercase" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <div class="field-row" style="grid-template-columns: 1.25fr 1fr;">
+            <div class="field">
+              <label for="optDotStyle">Dot replacement</label>
+              <div class="select-wrap">
+                <select id="optDotStyle" class="select">
+                  <option value="dot">Keep dots (github.com)</option>
+                  <option value="hyphen">Hyphens (github-com)</option>
+                  <option value="underscore">Underscores (github_com)</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="optFallback">Unknown site folder</label>
+              <input id="optFallback" class="input mono" type="text" value="_unsorted" />
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Date &amp; Category Options</h2>
+          </div>
+
+          <div class="field">
+            <label for="optDateLayout">Date grouping style</label>
+            <div class="select-wrap">
+              <select id="optDateLayout" class="select">
+                <option value="nested">Nested folders (2026 / 12 / 19)</option>
+                <option value="single">Single folder (2026-12-19)</option>
+                <option value="ym">Year / Month only (2026 / 12)</option>
+                <option value="none">No date folder</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="optMonthFmt">Month label format</label>
+            <div class="select-wrap">
+              <select id="optMonthFmt" class="select">
+                <option value="num">Numeric (12)</option>
+                <option value="num-short">Number + Short (12-Dec)</option>
+                <option value="short">Short name (Dec)</option>
+                <option value="full">Full name (December)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="toggle-list" style="margin-top:2px;">
+            <div class="toggle-row">
+              <div class="toggle-text">
+                <span class="toggle-title">Group by file type subfolder</span>
+                <span class="toggle-desc">Adds Images, Documents, Archives, etc.</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="optUseType" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-row">
+              <div class="toggle-text">
+                <span class="toggle-title">Zero-pad day numbers</span>
+                <span class="toggle-desc">Use 05 instead of 5 for sorting</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="optZeroPad" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Behavior & safety full-width card -->
+        <div class="card span-2">
+          <div class="card-header">
+            <h2 class="card-title">Behavior, Conflicts &amp; Safety</h2>
+          </div>
+
+          <div class="grid-2" style="gap:14px;">
+            <div class="toggle-list">
+              <div class="field">
+                <label>When a filename already exists</label>
+                <div class="radio-pills" id="conflictGroup">
+                  <button type="button" class="radio-pill active" data-conflict="uniquify">Uniquify (1)</button>
+                  <button type="button" class="radio-pill" data-conflict="overwrite">Overwrite</button>
+                  <button type="button" class="radio-pill" data-conflict="prompt">Ask me</button>
+                </div>
+              </div>
+
+              <div class="toggle-row">
+                <div class="toggle-text">
+                  <span class="toggle-title">Desktop notification on sort</span>
+                  <span class="toggle-desc">Briefly show the destination path</span>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="optNotify" checked />
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="toggle-list">
+              <div class="toggle-row">
+                <div class="toggle-text">
+                  <span class="toggle-title">Sort Private Browsing downloads</span>
+                  <span class="toggle-desc">Requires permission in Firefox Add-ons</span>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="optPrivate" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div class="toggle-row">
+                <div class="toggle-text">
+                  <span class="toggle-title">Skip <code>blob:</code> &amp; <code>data:</code> URLs</span>
+                  <span class="toggle-desc">Avoids breaking in-page generated files</span>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="optSkipBlob" checked />
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div class="toggle-row">
+                <div class="toggle-text">
+                  <span class="toggle-title">Ignore files smaller than</span>
+                  <span class="toggle-desc">Leave tiny icons/trackers unsorted</span>
+                </div>
+                <span class="inline-kb">
+                  <input id="optMinKb" class="input" type="number" min="0" value="0" />
+                  <span style="font-size:11.5px; color:var(--muted-foreground);">KB</span>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer actions -->
+      <div class="footer-bar">
+        <div class="btn-group">
+          <button type="button" class="btn ghost" id="resetBtn">Reset defaults</button>
+          <button type="button" class="btn" id="importBtn">Import JSON</button>
+          <button type="button" class="btn" id="exportBtn">Export JSON</button>
+        </div>
+        <div class="btn-group">
+          <span id="saveToast" class="toast">Preferences saved</span>
+          <button type="button" class="btn primary" id="saveBtn">Save changes</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: TOOLBAR POPUP -->
+    <section id="tab-popup" class="view-pane hidden">
+      <div class="popup-layout">
+        <!-- Realistic compact Firefox popup frame -->
+        <div class="ff-popup-shell" aria-label="Firefox toolbar popup mockup">
+          <div class="popup-head">
+            <div class="popup-brand">
+              <span class="brand-icon" aria-hidden="true">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+                  <path d="M12 11v6"/>
+                  <path d="m9 14 3 3 3-3"/>
+                </svg>
+              </span>
+              <div>
+                <div class="popup-brand-name">SiteSort</div>
+                <div class="popup-brand-sub" id="popupStateLabel">Sorting every download</div>
+              </div>
+            </div>
+
+            <div style="display:flex; align-items:center; gap:8px;">
+              <label class="switch" title="Enable / pause extension">
+                <input type="checkbox" id="popupMasterToggle" checked />
+                <span class="slider"></span>
+              </label>
+              <button type="button" class="icon-btn" id="popupGearBtn" title="Open Options">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="3"/>
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Quick pause -->
+          <div class="popup-section">
+            <span class="popup-label">Quick Pause</span>
+            <div class="pause-row" id="pauseRow">
+              <button type="button" class="btn sm" data-pause="15m">15 min</button>
+              <button type="button" class="btn sm" data-pause="1h">1 hour</button>
+              <button type="button" class="btn sm" data-pause="restart">Restart</button>
+            </div>
+          </div>
+
+          <!-- Active tab quick override -->
+          <div class="popup-section">
+            <span class="popup-label">Current Tab Override</span>
+            <div class="active-site-box">
+              <div class="site-domain">
+                <span id="popupActiveDomain">docs.github.com</span>
+                <span id="popupRulePill" class="rule-badge">Rule match</span>
+              </div>
+              <div class="radio-pills" id="popupOverrideMode">
+                <button type="button" class="radio-pill" data-mode="default">Default</button>
+                <button type="button" class="radio-pill" data-mode="custom">Custom</button>
+                <button type="button" class="radio-pill" data-mode="ignore">Ignore</button>
+              </div>
+              <input id="popupCustomTpl" class="input mono hidden" type="text" placeholder="{site}/{type}/{year}" style="min-height:28px; padding:4px 8px; font-size:11px;" />
+              <div class="mini-path" id="popupMiniPath"></div>
+            </div>
+          </div>
+
+          <!-- Recent sorted downloads -->
+          <div class="popup-section">
+            <span class="popup-label">Recent Downloads</span>
+            <div class="recent-list" id="recentList"></div>
+          </div>
+
+          <button type="button" class="btn primary" id="popupOpenOptions" style="justify-content:center; width:100%;">
+            Open Full Options
+          </button>
+        </div>
+
+        <!-- Simulator & notes beside popup -->
+        <div style="display:flex; flex-direction:column; gap:12px;">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Popup Preview Controls</h2>
+                <p class="card-subtitle">Simulate switching tabs in Firefox to see how quick per-site overrides behave.</p>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="simTabSelect">Simulated active browser tab</label>
+              <div class="select-wrap">
+                <select id="simTabSelect" class="select"></select>
+              </div>
+            </div>
+
+            <div class="divider"></div>
+
+            <div style="display:flex; flex-direction:column; gap:6px; font-size:12px;">
+              <div style="font-weight:600; color:var(--card-foreground);">Planned popup width: ~340px</div>
+              <div style="color:var(--muted-foreground);">• One-click pause when downloading a batch to the default folder</div>
+              <div style="color:var(--muted-foreground);">• Instant override for the active site without opening Settings</div>
+              <div style="color:var(--muted-foreground);">• Shows the exact destination path before clicking download</div>
+              <div style="color:var(--muted-foreground);">• Click any recent item's folder icon to call <code>downloads.show()</code></div>
+            </div>
+          </div>
+
+          <div class="note-box">
+            <span><strong>Firefox note:</strong> WebExtensions can only save inside Firefox's configured <em>Downloads</em> folder (relative subfolders like <code>Sorted/github.com/2026/12/19/</code>). Arbitrary paths outside Downloads are blocked by Firefox for security.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: SITE RULES -->
+    <section id="tab-rules" class="view-pane hidden" style="display:flex; flex-direction:column; gap:12px;">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Per-Site Overrides</h2>
+            <p class="card-subtitle">First matching rule wins. Supports wildcards like <code>*.notion.so</code>.</p>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>On</th>
+                <th>Site Pattern</th>
+                <th>Action</th>
+                <th>Custom Folder Template</th>
+                <th style="text-align:right;">Remove</th>
+              </tr>
+            </thead>
+            <tbody id="rulesBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">Add New Rule</h2>
+        <div class="add-rule-grid">
+          <div class="field">
+            <label for="newRulePattern">Site pattern</label>
+            <input id="newRulePattern" class="input mono" type="text" placeholder="e.g. *.reddit.com" />
+          </div>
+          <div class="field">
+            <label for="newRuleAction">Action</label>
+            <div class="select-wrap">
+              <select id="newRuleAction" class="select">
+                <option value="custom">Custom template</option>
+                <option value="ignore">Ignore (default Downloads)</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="newRuleTemplate">Template</label>
+            <input id="newRuleTemplate" class="input mono" type="text" value="{site}/{type}/{year}-{month}" />
+          </div>
+          <button type="button" class="btn primary" id="addRuleBtn" style="height:32px;">Add Rule</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: FILE TYPES -->
+    <section id="tab-types" class="view-pane hidden" style="display:flex; flex-direction:column; gap:12px;">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">File Type Categories</h2>
+            <p class="card-subtitle">Used whenever your template includes <code>{type}</code>. Toggle a category off to route it into <code>Other</code>.</p>
+          </div>
+        </div>
+
+        <div class="field-row" style="grid-template-columns: 1fr auto; align-items:end;">
+          <div class="field">
+            <label for="testExtInput">Test a filename</label>
+            <input id="testExtInput" class="input mono" type="text" placeholder="e.g. wallpaper.webp or backup.zip" value="release-v2.4.zip" />
+          </div>
+          <div id="testExtResult" class="rule-badge ok" style="height:32px; padding:0 12px; font-size:12px;">Matches: Archives</div>
+        </div>
+
+        <div class="type-grid" id="typeGrid"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      const NOW = { year: "2026", monthNum: "12", monthShort: "Dec", monthFull: "December", day: "19", dayNoPad: "19" };
+
+      const SAMPLES = [
+        { id: "gh", label: "docs.github.com — release-v2.4.zip", url: "https://docs.github.com/releases/release-v2.4.zip", host: "docs.github.com", file: "release-v2.4.zip", ext: "zip", sizeKb: 14200, isBlob: false },
+        { id: "arxiv", label: "www.arxiv.org — paper-2612.pdf", url: "https://www.arxiv.org/pdf/paper-2612.pdf", host: "www.arxiv.org", file: "paper-2612.pdf", ext: "pdf", sizeKb: 2450, isBlob: false },
+        { id: "unsplash", label: "images.unsplash.com — alpine.jpg", url: "https://images.unsplash.com/photo/alpine.jpg", host: "images.unsplash.com", file: "alpine.jpg", ext: "jpg", sizeKb: 3800, isBlob: false },
+        { id: "yt", label: "www.youtube.com — demo-clip.mp4", url: "https://www.youtube.com/watch?v=demo", host: "www.youtube.com", file: "demo-clip.mp4", ext: "mp4", sizeKb: 28400, isBlob: false },
+        { id: "local", label: "localhost — export.json", url: "http://localhost:3000/export.json", host: "localhost", file: "export.json", ext: "json", sizeKb: 18, isBlob: false },
+        { id: "blob", label: "blob: URL — canvas-export.png", url: "blob:https://figma.com/8f12", host: "", file: "canvas-export.png", ext: "png", sizeKb: 640, isBlob: true },
+        { id: "tiny", label: "www.arxiv.org — favicon.png (4 KB)", url: "https://www.arxiv.org/favicon.png", host: "www.arxiv.org", file: "favicon.png", ext: "png", sizeKb: 4, isBlob: false }
+      ];
+
+      const PRESETS = [
+        { label: "Site / Y / M / D", tpl: "{site}/{year}/{month}/{day}", dateLayout: "nested", useType: false },
+        { label: "Site / Y / M", tpl: "{site}/{year}/{month}", dateLayout: "ym", useType: false },
+        { label: "Site / Y-M-D", tpl: "{site}/{year}-{month}-{day}", dateLayout: "single", useType: false },
+        { label: "Site / Type / Y / M", tpl: "{site}/{type}/{year}/{month}", dateLayout: "ym", useType: true },
+        { label: "Y / M / Site", tpl: "{year}/{month}/{site}", dateLayout: "ym", useType: false },
+        { label: "Site only", tpl: "{site}", dateLayout: "none", useType: false }
+      ];
+
+      const DEFAULT_STATE = {
+        enabled: true,
+        pausedLabel: "",
+        activeTab: "options",
+        sampleId: "arxiv",
+        popupTabId: "gh",
+        baseFolder: "Sorted",
+        template: "{site}/{year}/{month}/{day}",
+        stripWww: true,
+        keepSub: true,
+        lowercase: true,
+        dotStyle: "dot",
+        fallback: "_unsorted",
+        dateLayout: "nested",
+        monthFmt: "num",
+        useType: false,
+        zeroPad: true,
+        conflict: "uniquify",
+        notify: true,
+        privateWin: false,
+        skipBlob: true,
+        minKb: 0,
+        rules: [
+          { id: 1, enabled: true, pattern: "github.com", action: "custom", template: "{site}/{type}/{year}" },
+          { id: 2, enabled: true, pattern: "*.youtube.com", action: "custom", template: "{site}/{year}-{month}" },
+          { id: 3, enabled: true, pattern: "localhost", action: "ignore", template: "" },
+          { id: 4, enabled: false, pattern: "docs.google.com", action: "custom", template: "{site}/{year}/{month}" }
+        ],
+        types: [
+          { key: "Images", enabled: true, exts: ["jpg", "jpeg", "png", "webp", "gif", "svg", "avif"] },
+          { key: "Documents", enabled: true, exts: ["pdf", "doc", "docx", "txt", "md", "xlsx", "csv", "pptx"] },
+          { key: "Archives", enabled: true, exts: ["zip", "rar", "7z", "tar", "gz"] },
+          { key: "Video", enabled: true, exts: ["mp4", "mkv", "webm", "mov", "avi"] },
+          { key: "Audio", enabled: true, exts: ["mp3", "wav", "flac", "ogg", "m4a"] },
+          { key: "Code & Installers", enabled: true, exts: ["exe", "msi", "dmg", "xpi", "json", "js", "py", "ts"] }
+        ]
+      };
+
+      let state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      let nextRuleId = 5;
+
+      function matchPattern(host, pattern) {
+        if (!host || !pattern) return false;
+        const h = host.toLowerCase();
+        const p = pattern.trim().toLowerCase();
+        if (p.startsWith("*.")) {
+          const base = p.slice(2);
+          return h === base || h.endsWith("." + base);
+        }
+        return h === p || h.endsWith("." + p);
+      }
+
+      function getRootDomain(host) {
+        const parts = host.split(".");
+        if (parts.length <= 2) return host;
+        return parts.slice(-2).join(".");
+      }
+
+      function formatHost(rawHost, stripSubOverride) {
+        if (!rawHost) return state.fallback || "_unsorted";
+        let h = rawHost;
+        if (state.stripWww && h.toLowerCase().startsWith("www.")) {
+          h = h.slice(4);
+        }
+        if ((!state.keepSub || stripSubOverride) && h.includes(".")) {
+          h = getRootDomain(h);
+        }
+        if (state.lowercase) h = h.toLowerCase();
+        if (state.dotStyle === "hyphen") h = h.replace(/\./g, "-");
+        if (state.dotStyle === "underscore") h = h.replace(/\./g, "_");
+        return h;
+      }
+
+      function detectType(filename) {
+        const lower = (filename || "").toLowerCase();
+        const parts = lower.split(".");
+        const ext = parts.length > 1 ? parts[parts.length - 1] : "";
+        for (const t of state.types) {
+          if (t.enabled && t.exts.includes(ext)) {
+            return { category: t.key, ext: ext || "none" };
+          }
+        }
+        return { category: "Other", ext: ext || "none" };
+      }
+
+      function formatMonth() {
+        switch (state.monthFmt) {
+          case "num-short": return NOW.monthNum + "-" + NOW.monthShort;
+          case "short": return NOW.monthShort;
+          case "full": return NOW.monthFull;
+          default: return NOW.monthNum;
+        }
+      }
+
+      function applyDateLayout(tpl) {
+        // Keep date tokens consistent when user changes date layout dropdown on Options
+        const cleaned = tpl.trim();
+        return cleaned || "{site}";
+      }
+
+      function findMatchingRule(host) {
+        const cleanHost = (host || "").replace(/^www\./i, "");
+        for (const r of state.rules) {
+          if (!r.enabled) continue;
+          if (matchPattern(host, r.pattern) || matchPattern(cleanHost, r.pattern)) {
+            return r;
+          }
+        }
+        return null;
+      }
+
+      function resolvePath(sample) {
+        if (!state.enabled) {
+          return { segments: [{ text: "Downloads", kind: "root" }, { text: sample.file, kind: "file" }], reason: state.pausedLabel ? "Paused (" + state.pausedLabel + ")" : "Extension paused", badgeKind: "warn", ignored: true };
+        }
+        if (sample.isBlob && state.skipBlob) {
+          return { segments: [{ text: "Downloads", kind: "root" }, { text: sample.file, kind: "file" }], reason: "Skipped blob:/data: URL", badgeKind: "warn", ignored: true };
+        }
+        if (state.minKb > 0 && sample.sizeKb < state.minKb) {
+          return { segments: [{ text: "Downloads", kind: "root" }, { text: sample.file, kind: "file" }], reason: "Below min size (" + state.minKb + " KB)", badgeKind: "warn", ignored: true };
+        }
+
+        const rule = findMatchingRule(sample.host);
+        if (rule && rule.action === "ignore") {
+          return { segments: [{ text: "Downloads", kind: "root" }, { text: sample.file, kind: "file" }], reason: "Ignored by rule: " + rule.pattern, badgeKind: "danger", ignored: true };
+        }
+
+        const tpl = (rule && rule.action === "custom" && rule.template.trim()) ? rule.template.trim() : applyDateLayout(state.template);
+        const typeInfo = detectType(sample.file);
+        const siteVal = formatHost(sample.host, false);
+        const domainVal = formatHost(sample.host, true);
+        const monthVal = formatMonth();
+        const dayVal = state.zeroPad ? NOW.day : String(Number(NOW.day));
+
+        const tokenMap = {
+          "{site}": { val: siteVal, kind: "site" },
+          "{domain}": { val: domainVal, kind: "site" },
+          "{year}": { val: NOW.year, kind: "date" },
+          "{month}": { val: monthVal, kind: "date" },
+          "{month_name}": { val: NOW.monthFull, kind: "date" },
+          "{day}": { val: dayVal, kind: "date" },
+          "{type}": { val: typeInfo.category, kind: "type" },
+          "{ext}": { val: typeInfo.ext, kind: "type" }
+        };
+
+        const rawParts = tpl.split("/").map(p => p.trim()).filter(Boolean);
+        const segments = [{ text: "Downloads", kind: "root" }];
+
+        if (state.baseFolder.trim()) {
+          state.baseFolder.trim().split("/").map(p => p.trim()).filter(Boolean).forEach(part => {
+            segments.push({ text: part, kind: "base" });
+          });
+        }
+
+        rawParts.forEach(part => {
+          let text = part;
+          let kind = "base";
+          const usedSite = /\{(site|domain)\}/.test(part);
+          const usedType = /\{(type|ext)\}/.test(part);
+          const usedDate = /\{(year|month|month_name|day)\}/.test(part);
+          if (usedSite) kind = "site";
+          else if (usedType) kind = "type";
+          else if (usedDate) kind = "date";
+
+          Object.keys(tokenMap).forEach(tok => {
+            text = text.split(tok).join(tokenMap[tok].val);
+          });
+          segments.push({ text: text.replace(/[<>:"\\|?*]+/g, "_"), kind });
+        });
+
+        segments.push({ text: sample.file, kind: "file" });
+
+        return {
+          segments,
+          reason: rule ? ("Rule match: " + rule.pattern) : "Default template",
+          badgeKind: rule ? "default" : "ok",
+          ignored: false,
+          rule
+        };
+      }
+
+      function formatPathString(res) {
+        return res.segments.map(s => s.text).join("/");
+      }
+
+      function syncDateLayoutIntoTemplate() {
+        // Strip existing date tokens cleanly and rebuild according to dateLayout + useType
+        let base = state.template.split("/").map(s => s.trim()).filter(Boolean);
+        const hasDate = base.some(p => /\{(year|month|month_name|day)\}/.test(p));
+        const hasType = base.includes("{type}");
+        if (state.useType && !hasType) {
+          const siteIdx = base.findIndex(p => p === "{site}" || p === "{domain}");
+          base.splice(siteIdx >= 0 ? siteIdx + 1 : 0, 0, "{type}");
+        } else if (!state.useType && hasType) {
+          base = base.filter(p => p !== "{type}");
+        }
+
+        const withoutDate = base.filter(p => !/\{(year|month|month_name|day)\}/.test(p));
+        if (state.dateLayout === "nested") {
+          base = [...withoutDate, "{year}", "{month}", "{day}"];
+        } else if (state.dateLayout === "single") {
+          base = [...withoutDate, "{year}-{month}-{day}"];
+        } else if (state.dateLayout === "ym") {
+          base = [...withoutDate, "{year}", "{month}"];
+        } else if (state.dateLayout === "none" && hasDate) {
+          base = withoutDate;
+        } else if (state.dateLayout === "none") {
+          base = withoutDate;
+        }
+        state.template = base.join("/") || "{site}";
+        document.getElementById("templateInput").value = state.template;
+      }
+
+      function renderPresets() {
+        const container = document.getElementById("presetGroup");
+        container.innerHTML = "";
+        PRESETS.forEach(p => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "chip" + (state.template === p.tpl ? " active" : "");
+          btn.textContent = p.label;
+          btn.addEventListener("click", () => {
+            state.template = p.tpl;
+            state.dateLayout = p.dateLayout;
+            state.useType = p.useType;
+            document.getElementById("templateInput").value = p.tpl;
+            document.getElementById("optDateLayout").value = p.dateLayout;
+            document.getElementById("optUseType").checked = p.useType;
+            renderAll();
+          });
+          container.appendChild(btn);
+        });
+      }
+
+      function renderPreview() {
+        const sample = SAMPLES.find(s => s.id === state.sampleId) || SAMPLES[0];
+        const res = resolvePath(sample);
+
+        const bar = document.getElementById("pathBar");
+        bar.innerHTML = "";
+        res.segments.forEach((seg, idx) => {
+          if (idx > 0) {
+            const sep = document.createElement("span");
+            sep.className = "path-sep";
+            sep.textContent = "/";
+            bar.appendChild(sep);
+          }
+          const el = document.createElement("span");
+          el.className = "path-seg " + (res.ignored && seg.kind !== "root" ? "ignored" : seg.kind);
+          el.textContent = seg.text;
+          bar.appendChild(el);
+        });
+
+        document.getElementById("previewSource").textContent = "Source: " + sample.url;
+        const badge = document.getElementById("previewBadge");
+        badge.textContent = res.rule
+          ? (res.rule.action === "ignore" ? res.reason + " · Edit" : res.reason + " (" + res.rule.template + ")")
+          : res.reason;
+        badge.style.cursor = res.rule ? "pointer" : "default";
+        badge.title = res.rule ? "Click to open Site Rules" : "";
+        badge.onclick = res.rule ? () => switchTab("rules") : null;
+        badge.className = "rule-badge" + (res.badgeKind === "warn" ? " warn" : res.badgeKind === "danger" ? " danger" : res.badgeKind === "ok" ? " ok" : "");
+
+        // Mini folder comparison strip
+        const strip = document.getElementById("treeStrip");
+        strip.innerHTML = "";
+        [SAMPLES[0], SAMPLES[2], SAMPLES[4]].forEach(s => {
+          const r = resolvePath(s);
+          const item = document.createElement("div");
+          item.className = "tree-item";
+          const folderOnly = r.segments.slice(1, -1).map(seg => seg.text).join("/");
+          const label = r.ignored ? "Ignored → Downloads/" : folderOnly + "/";
+          item.innerHTML = `<strong>${s.file}</strong><span>↳ ${label}</span>`;
+          strip.appendChild(item);
+        });
+      }
+
+      function renderPopup() {
+        const tabSample = SAMPLES.find(s => s.id === state.popupTabId) || SAMPLES[0];
+        const cleanDomain = tabSample.host ? tabSample.host.replace(/^www\./i, "") : "blob / in-page URL";
+        document.getElementById("popupActiveDomain").textContent = cleanDomain;
+
+        document.getElementById("popupMasterToggle").checked = state.enabled;
+        document.getElementById("popupStateLabel").textContent = state.enabled
+          ? "Sorting every download"
+          : (state.pausedLabel ? "Paused (" + state.pausedLabel + ")" : "Auto-sort paused");
+
+        const rule = tabSample.host ? findMatchingRule(tabSample.host) : null;
+        const mode = !rule ? "default" : (rule.action === "ignore" ? "ignore" : "custom");
+
+        document.querySelectorAll("#popupOverrideMode .radio-pill").forEach(btn => {
+          btn.classList.toggle("active", btn.dataset.mode === mode);
+        });
+
+        const customInput = document.getElementById("popupCustomTpl");
+        if (mode === "custom") {
+          customInput.classList.remove("hidden");
+          customInput.value = rule.template;
+        } else {
+          customInput.classList.add("hidden");
+        }
+
+        const pill = document.getElementById("popupRulePill");
+        if (mode === "ignore") {
+          pill.textContent = "Ignored";
+          pill.className = "rule-badge danger";
+        } else if (mode === "custom") {
+          pill.textContent = "Custom rule";
+          pill.className = "rule-badge";
+        } else {
+          pill.textContent = "Default";
+          pill.className = "rule-badge ok";
+        }
+
+        const res = resolvePath(tabSample);
+        document.getElementById("popupMiniPath").textContent = "Next: " + formatPathString(res);
+
+        // Recent items
+        const recentList = document.getElementById("recentList");
+        recentList.innerHTML = "";
+        [SAMPLES[0], SAMPLES[1], SAMPLES[2]].forEach(s => {
+          const r = resolvePath(s);
+          const folder = r.segments.slice(1, -1).map(seg => seg.text).join("/") || "Downloads";
+          const row = document.createElement("div");
+          row.className = "recent-item";
+          row.innerHTML = `
+            <div class="recent-info">
+              <span class="recent-file">${s.file}</span>
+              <span class="recent-dest">${folder}/</span>
+            </div>
+            <button type="button" class="icon-btn" title="Show in folder" aria-label="Show ${s.file} in folder" style="width:24px;height:24px;">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+              </svg>
+            </button>
+          `;
+          recentList.appendChild(row);
+        });
+
+        // Pause buttons highlight
+        document.querySelectorAll("#pauseRow .btn").forEach(btn => {
+          btn.classList.toggle("primary", !state.enabled && state.pausedLabel === btn.dataset.pause);
+        });
+      }
+
+      function renderRules() {
+        const body = document.getElementById("rulesBody");
+        body.innerHTML = "";
+        document.getElementById("rulesCount").textContent = String(state.rules.length);
+
+        state.rules.forEach(rule => {
+          const tr = document.createElement("tr");
+
+          const tdOn = document.createElement("td");
+          const sw = document.createElement("label");
+          sw.className = "switch";
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.checked = rule.enabled;
+          cb.addEventListener("change", () => {
+            rule.enabled = cb.checked;
+            renderAll();
+          });
+          const sl = document.createElement("span");
+          sl.className = "slider";
+          sw.append(cb, sl);
+          tdOn.appendChild(sw);
+
+          const tdPat = document.createElement("td");
+          tdPat.className = "mono-cell";
+          tdPat.textContent = rule.pattern;
+
+          const tdAct = document.createElement("td");
+          const badge = document.createElement("span");
+          badge.className = "rule-badge" + (rule.action === "ignore" ? " danger" : "");
+          badge.textContent = rule.action === "ignore" ? "Ignore" : "Custom";
+          tdAct.appendChild(badge);
+
+          const tdTpl = document.createElement("td");
+          tdTpl.className = "mono-cell";
+          tdTpl.textContent = rule.action === "ignore" ? "(Keep in Downloads)" : rule.template;
+
+          const tdDel = document.createElement("td");
+          tdDel.style.textAlign = "right";
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "btn danger";
+          delBtn.textContent = "Delete";
+          delBtn.addEventListener("click", () => {
+            state.rules = state.rules.filter(r => r.id !== rule.id);
+            renderAll();
+          });
+          tdDel.appendChild(delBtn);
+
+          tr.append(tdOn, tdPat, tdAct, tdTpl, tdDel);
+          body.appendChild(tr);
+        });
+      }
+
+      function renderTypes() {
+        const testName = document.getElementById("testExtInput").value.trim();
+        const matchInfo = detectType(testName);
+        document.getElementById("testExtResult").textContent = "Matches: " + matchInfo.category;
+
+        const grid = document.getElementById("typeGrid");
+        grid.innerHTML = "";
+        state.types.forEach(t => {
+          const card = document.createElement("div");
+          card.className = "type-card" + (matchInfo.category === t.key ? " matched" : "");
+
+          const header = document.createElement("div");
+          header.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;";
+          const title = document.createElement("span");
+          title.style.cssText = "font-weight:600;font-size:12.5px;";
+          title.textContent = t.key;
+          const sw = document.createElement("label");
+          sw.className = "switch";
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.checked = t.enabled;
+          cb.addEventListener("change", () => {
+            t.enabled = cb.checked;
+            renderAll();
+          });
+          const sl = document.createElement("span");
+          sl.className = "slider";
+          sw.append(cb, sl);
+          header.append(title, sw);
+
+          const extList = document.createElement("div");
+          extList.className = "ext-list";
+          t.exts.forEach(ext => {
+            const chip = document.createElement("span");
+            chip.className = "ext-chip";
+            chip.textContent = "." + ext + " ";
+            const rm = document.createElement("button");
+            rm.type = "button";
+            rm.textContent = "×";
+            rm.setAttribute("aria-label", "Remove " + ext);
+            rm.addEventListener("click", () => {
+              t.exts = t.exts.filter(x => x !== ext);
+              renderAll();
+            });
+            chip.appendChild(rm);
+            extList.appendChild(chip);
+          });
+
+          const addRow = document.createElement("div");
+          addRow.className = "ext-add";
+          const inp = document.createElement("input");
+          inp.type = "text";
+          inp.className = "input mono";
+          inp.placeholder = "Add ext (e.g. heic)";
+          const addBtn = document.createElement("button");
+          addBtn.type = "button";
+          addBtn.className = "btn sm";
+          addBtn.textContent = "Add";
+          const doAdd = () => {
+            const clean = inp.value.trim().toLowerCase().replace(/^\./, "");
+            if (clean && !t.exts.includes(clean)) {
+              t.exts.push(clean);
+              inp.value = "";
+              renderAll();
+            }
+          };
+          addBtn.addEventListener("click", doAdd);
+          inp.addEventListener("keydown", e => { if (e.key === "Enter") doAdd(); });
+          addRow.append(inp, addBtn);
+
+          card.append(header, extList, addRow);
+          grid.appendChild(card);
+        });
+      }
+
+      function renderGlobalStatus() {
+        const pill = document.getElementById("globalStatusBtn");
+        const txt = document.getElementById("globalStatusText");
+        pill.classList.toggle("paused", !state.enabled);
+        txt.textContent = state.enabled ? "Auto-sort On" : (state.pausedLabel ? "Paused · " + state.pausedLabel : "Paused");
+      }
+
+      function switchTab(tabName) {
+        state.activeTab = tabName;
+        document.querySelectorAll(".seg-btn").forEach(btn => {
+          const active = btn.dataset.tab === tabName;
+          btn.classList.toggle("active", active);
+          btn.setAttribute("aria-selected", active ? "true" : "false");
+        });
+        document.querySelectorAll(".view-pane").forEach(pane => {
+          pane.classList.toggle("hidden", pane.id !== "tab-" + tabName);
+        });
+        document.getElementById("previewCard").classList.toggle("hidden", !(tabName === "options" || tabName === "rules"));
+      }
+
+      function renderAll() {
+        renderGlobalStatus();
+        renderPresets();
+        renderPreview();
+        renderPopup();
+        renderRules();
+        renderTypes();
+      }
+
+      function showToast(msg) {
+        const t = document.getElementById("saveToast");
+        t.textContent = msg;
+        t.classList.add("show");
+        clearTimeout(t._timer);
+        t._timer = setTimeout(() => t.classList.remove("show"), 1800);
+      }
+
+      // Populate selects
+      const sampleSel = document.getElementById("sampleSelect");
+      const simSel = document.getElementById("simTabSelect");
+      SAMPLES.forEach(s => {
+        const o1 = new Option(s.label, s.id);
+        const o2 = new Option(s.host ? s.host.replace(/^www\./i, "") + " — " + s.file : s.label, s.id);
+        sampleSel.add(o1);
+        simSel.add(o2);
+      });
+      sampleSel.value = state.sampleId;
+      simSel.value = state.popupTabId;
+
+      // Events
+      document.querySelectorAll(".seg-btn").forEach(btn => {
+        btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+      });
+
+      document.getElementById("globalStatusBtn").addEventListener("click", () => {
+        state.enabled = !state.enabled;
+        state.pausedLabel = "";
+        renderAll();
+      });
+
+      sampleSel.addEventListener("change", () => {
+        state.sampleId = sampleSel.value;
+        renderPreview();
+      });
+
+      simSel.addEventListener("change", () => {
+        state.popupTabId = simSel.value;
+        renderPopup();
+      });
+
+      document.getElementById("templateInput").addEventListener("input", e => {
+        state.template = e.target.value;
+        state.useType = state.template.includes("{type}");
+        document.getElementById("optUseType").checked = state.useType;
+        renderAll();
+      });
+
+      document.getElementById("baseFolderInput").addEventListener("input", e => {
+        state.baseFolder = e.target.value;
+        renderAll();
+      });
+
+      document.querySelectorAll(".chip.token").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const inp = document.getElementById("templateInput");
+          const cur = inp.value.trim().replace(/\/+$/, "");
+          inp.value = cur ? cur + "/" + btn.dataset.token : btn.dataset.token;
+          state.template = inp.value;
+          state.useType = state.template.includes("{type}");
+          document.getElementById("optUseType").checked = state.useType;
+          renderAll();
+        });
+      });
+
+      document.getElementById("optStripWww").addEventListener("change", e => { state.stripWww = e.target.checked; renderAll(); });
+      document.getElementById("optKeepSub").addEventListener("change", e => { state.keepSub = e.target.checked; renderAll(); });
+      document.getElementById("optLowercase").addEventListener("change", e => { state.lowercase = e.target.checked; renderAll(); });
+      document.getElementById("optDotStyle").addEventListener("change", e => { state.dotStyle = e.target.value; renderAll(); });
+      document.getElementById("optFallback").addEventListener("input", e => { state.fallback = e.target.value; renderAll(); });
+      document.getElementById("optMonthFmt").addEventListener("change", e => { state.monthFmt = e.target.value; renderAll(); });
+      document.getElementById("optZeroPad").addEventListener("change", e => { state.zeroPad = e.target.checked; renderAll(); });
+      document.getElementById("optSkipBlob").addEventListener("change", e => { state.skipBlob = e.target.checked; renderAll(); });
+      document.getElementById("optNotify").addEventListener("change", e => { state.notify = e.target.checked; });
+      document.getElementById("optPrivate").addEventListener("change", e => { state.privateWin = e.target.checked; });
+      document.getElementById("optMinKb").addEventListener("input", e => { state.minKb = Math.max(0, Number(e.target.value) || 0); renderAll(); });
+
+      document.getElementById("optDateLayout").addEventListener("change", e => {
+        state.dateLayout = e.target.value;
+        syncDateLayoutIntoTemplate();
+        renderAll();
+      });
+
+      document.getElementById("optUseType").addEventListener("change", e => {
+        state.useType = e.target.checked;
+        syncDateLayoutIntoTemplate();
+        renderAll();
+      });
+
+      document.querySelectorAll("#conflictGroup .radio-pill").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.conflict = btn.dataset.conflict;
+          document.querySelectorAll("#conflictGroup .radio-pill").forEach(b => b.classList.toggle("active", b === btn));
+        });
+      });
+
+      // Footer buttons
+      document.getElementById("saveBtn").addEventListener("click", () => showToast("Preferences saved (mockup)"));
+      document.getElementById("exportBtn").addEventListener("click", () => showToast("JSON exported (mockup)"));
+      document.getElementById("importBtn").addEventListener("click", () => showToast("Import dialog (mockup)"));
+      document.getElementById("resetBtn").addEventListener("click", () => {
+        state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+        document.getElementById("templateInput").value = state.template;
+        document.getElementById("baseFolderInput").value = state.baseFolder;
+        document.getElementById("optStripWww").checked = state.stripWww;
+        document.getElementById("optKeepSub").checked = state.keepSub;
+        document.getElementById("optLowercase").checked = state.lowercase;
+        document.getElementById("optDotStyle").value = state.dotStyle;
+        document.getElementById("optFallback").value = state.fallback;
+        document.getElementById("optDateLayout").value = state.dateLayout;
+        document.getElementById("optMonthFmt").value = state.monthFmt;
+        document.getElementById("optUseType").checked = state.useType;
+        document.getElementById("optZeroPad").checked = state.zeroPad;
+        document.getElementById("optSkipBlob").checked = state.skipBlob;
+        document.getElementById("optMinKb").value = state.minKb;
+        renderAll();
+        showToast("Defaults restored");
+      });
+
+      // Popup controls
+      document.getElementById("popupMasterToggle").addEventListener("change", e => {
+        state.enabled = e.target.checked;
+        state.pausedLabel = "";
+        renderAll();
+      });
+
+      document.getElementById("popupGearBtn").addEventListener("click", () => switchTab("options"));
+      document.getElementById("popupOpenOptions").addEventListener("click", () => switchTab("options"));
+
+      document.querySelectorAll("#pauseRow .btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          if (!state.enabled && state.pausedLabel === btn.dataset.pause) {
+            state.enabled = true;
+            state.pausedLabel = "";
+          } else {
+            state.enabled = false;
+            state.pausedLabel = btn.dataset.pause;
+          }
+          renderAll();
+        });
+      });
+
+      document.querySelectorAll("#popupOverrideMode .radio-pill").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const tabSample = SAMPLES.find(s => s.id === state.popupTabId) || SAMPLES[0];
+          const domain = tabSample.host ? tabSample.host.replace(/^www\./i, "") : "";
+          if (!domain) return;
+          const existing = findMatchingRule(tabSample.host);
+          const mode = btn.dataset.mode;
+          if (mode === "default") {
+            if (existing) state.rules = state.rules.filter(r => r.id !== existing.id);
+          } else if (mode === "ignore") {
+            if (existing) { existing.action = "ignore"; existing.enabled = true; }
+            else state.rules.unshift({ id: nextRuleId++, enabled: true, pattern: domain, action: "ignore", template: "" });
+          } else {
+            if (existing) { existing.action = "custom"; existing.enabled = true; if (!existing.template) existing.template = "{site}/{type}/{year}"; }
+            else state.rules.unshift({ id: nextRuleId++, enabled: true, pattern: domain, action: "custom", template: "{site}/{type}/{year}" });
+          }
+          renderAll();
+        });
+      });
+
+      document.getElementById("popupCustomTpl").addEventListener("input", e => {
+        const tabSample = SAMPLES.find(s => s.id === state.popupTabId) || SAMPLES[0];
+        const existing = findMatchingRule(tabSample.host);
+        if (existing && existing.action === "custom") {
+          existing.template = e.target.value;
+          renderAll();
+        }
+      });
+
+      // Add rule form
+      document.getElementById("newRuleAction").addEventListener("change", e => {
+        document.getElementById("newRuleTemplate").disabled = e.target.value === "ignore";
+      });
+
+      document.getElementById("addRuleBtn").addEventListener("click", () => {
+        const pat = document.getElementById("newRulePattern").value.trim();
+        const act = document.getElementById("newRuleAction").value;
+        const tpl = document.getElementById("newRuleTemplate").value.trim() || "{site}/{year}/{month}";
+        if (!pat) return;
+        state.rules.unshift({ id: nextRuleId++, enabled: true, pattern: pat, action: act, template: act === "ignore" ? "" : tpl });
+        document.getElementById("newRulePattern").value = "";
+        renderAll();
+      });
+
+      document.getElementById("testExtInput").addEventListener("input", renderTypes);
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
