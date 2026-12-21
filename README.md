@@ -3,7 +3,7 @@
 A minimalist Manifest V3 Firefox & Zen Browser extension that automatically organizes downloads into folders by website, date (year/month/day), and optional file type.
 
 <p>
-  <a href="https://github.com/ItsTatsuya/sitesort/releases/latest/download/sitesort-1.0.0.xpi">
+  <a href="https://github.com/ItsTatsuya/sitesort/releases/latest/download/sitesort.xpi">
     <img src="https://img.shields.io/badge/Install_for_Firefox_%2F_Zen-.xpi-0060df?style=for-the-badge&logo=firefox-browser&logoColor=white" alt="Install SiteSort (.xpi)" />
   </a>
   <a href="https://github.com/ItsTatsuya/sitesort/releases/latest">
@@ -19,11 +19,11 @@ A minimalist Manifest V3 Firefox & Zen Browser extension that automatically orga
   1. Open `about:config` and set `xpinstall.signatures.required` to `false` (not available on standard Firefox release).
   2. Click the **Install for Firefox / Zen (`.xpi`)** button above (or download the `.xpi` and drag it into `about:addons`).
 - **Standard Firefox / Zen (no config changes, temporary session):**
-  1. Download and unzip `sitesort-1.0.0.zip` from the [latest release](https://github.com/ItsTatsuya/sitesort/releases/latest).
+  1. Download and unzip `sitesort-<version>.zip` from the [latest release](https://github.com/ItsTatsuya/sitesort/releases/latest).
   2. Open `about:debugging#/runtime/this-firefox`.
   3. Click **Load Temporary Add-on…** and select `manifest.json`.
 
-*(For maintainers: adding `AMO_JWT_ISSUER` and `AMO_JWT_SECRET` repository secrets enables automatic Mozilla AMO signing in [release.yml](.github/workflows/release.yml) whenever a `v*` tag is pushed.)*
+*(For maintainers: add your AMO API credentials as the `AMO_JWT_ISSUER` (JWT issuer) and `AMO_JWT_SECRET` (JWT secret) repository secrets — get them at [addons.mozilla.org/developers/addon/api/key](https://addons.mozilla.org/en-US/developers/addon/api/key/). [release.yml](.github/workflows/release.yml) then signs the `.xpi` as an unlisted add-on whenever a `v*` tag is pushed, and the release ships the signed build. Each version can only be signed once, so bump `manifest.json` before tagging.)*
 
 ## Features
 - **Website & date folder templates** — Default `{site}/{year}/{month}/{day}` directly under `Downloads/`, with live breadcrumb preview and clickable tokens (`{site}`, `{domain}`, `{year}`, `{month}`, `{month_name}`, `{day}`, `{type}`, `{ext}`).

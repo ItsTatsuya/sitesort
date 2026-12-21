@@ -32,8 +32,10 @@ def main():
 
     zip_path = DIST / f"sitesort-{version}.zip"
     xpi_path = DIST / f"sitesort-{version}.xpi"
+    # Fixed-name copy so README links can use releases/latest/download/sitesort.xpi.
+    stable_xpi_path = DIST / "sitesort.xpi"
 
-    for out_path in (zip_path, xpi_path):
+    for out_path in (zip_path, xpi_path, stable_xpi_path):
         with zipfile.ZipFile(out_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
             for src, arcname in files:
                 zf.write(src, arcname)

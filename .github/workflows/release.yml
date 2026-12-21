@@ -12,6 +12,11 @@ permissions:
 jobs:
   build-and-release:
     runs-on: ubuntu-latest
+    env:
+      # Exposed at job level so the signing step's `if:` can see them. A step's own `env:` is not
+      # available to that step's `if:`, which made the old condition always false (always skipped).
+      AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+      AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -26,29 +31,55 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Check tag matches manifest version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          manifest_version=$(node -p "require('./manifest.json').version")
+          if [ "v${manifest_version}" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match manifest.json version ${manifest_version}"
+            exit 1
+          fi
+
       - name: Run unit tests
         run: node --test tests/path-engine.test.js
 
       - name: Package ZIP and unsigned XPI
         run: python scripts/package.py
 
-      - name: Upload signed XPI via Mozilla AMO (when secrets are configured)
+      - name: Sign XPI with Mozilla AMO (unlisted)
         if: env.AMO_JWT_ISSUER != '' && env.AMO_JWT_SECRET != ''
-        env:
-          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
-          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
         run: |
-          npx --yes web-ext sign \
+          set -euo pipefail
+          version=$(node -p "require('./manifest.json').version")
+          npx --yes web-ext@8 sign \
             --source-dir . \
-            --artifacts-dir dist \
+            --artifacts-dir dist/signed \
             --channel unlisted \
+            --api-key "$AMO_JWT_ISSUER" \
+            --api-secret "$AMO_JWT_SECRET" \
             --ignore-files "tests/**" "mockup/**" "scripts/**" "docs/**" "dist/**" ".github/**" "*.md" "LICENSE"
+          signed=$(ls dist/signed/*.xpi | head -n 1)
+          if [ -z "$signed" ]; then
+            echo "::error::web-ext sign did not produce an .xpi"
+            exit 1
+          fi
+          # Replace the unsigned builds so the release only ships the signed add-on.
+          cp "$signed" "dist/sitesort-${version}.xpi"
+          cp "$signed" "dist/sitesort.xpi"
+          echo "Signed: $signed"
+
+      - name: Note unsigned build
+        if: env.AMO_JWT_ISSUER == '' || env.AMO_JWT_SECRET == ''
+        run: echo "::warning::AMO_JWT_ISSUER / AMO_JWT_SECRET secrets are not set; publishing an unsigned XPI."
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          # dist/sitesort.xpi has a fixed name so the README's
+          # releases/latest/download/sitesort.xpi install link always works.
           files: |
-            dist/*.xpi
-            dist/*.zip
+            dist/sitesort-*.xpi
+            dist/sitesort-*.zip
+            dist/sitesort.xpi
           generate_release_notes: true
