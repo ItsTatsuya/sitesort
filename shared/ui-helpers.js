@@ -68,6 +68,11 @@ export function renderCrumbs(container, segments, { skipped = false, rootLabel =
   });
 }
 
+/** Re-enable transitions once the initial state has been painted (see .preload in ui.css). */
+export function enableTransitionsAfterFirstPaint() {
+  requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove("preload")));
+}
+
 /** Badge tone for a buildRelativeDestination() result. */
 export function badgeTone(res) {
   if (res.badgeKind === "danger") return "danger";

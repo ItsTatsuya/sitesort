@@ -17,6 +17,7 @@ import {
 import {
   badgeTone,
   describeStatus,
+  enableTransitionsAfterFirstPaint,
   hydrateIcons,
   icon,
   renderCrumbs
@@ -672,6 +673,7 @@ async function init() {
   lastSavedJson = JSON.stringify(state);
   bindEvents();
   renderAll();
+  enableTransitionsAfterFirstPaint();
 }
 
 init();

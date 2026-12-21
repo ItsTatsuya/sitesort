@@ -15,6 +15,7 @@ import {
 } from "../shared/path-engine.js";
 import {
   describeStatus,
+  enableTransitionsAfterFirstPaint,
   hydrateIcons,
   icon,
   renderCrumbs
@@ -348,6 +349,7 @@ async function init() {
 
   bindEvents();
   renderAll();
+  enableTransitionsAfterFirstPaint();
 
   if (!state.enabled && state.pauseUntil > 0 && Date.now() >= state.pauseUntil) {
     sendRuntime({ type: "sitesort:resume" });
