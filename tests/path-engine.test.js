@@ -1,10 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cloneDefaults } from "../shared/defaults.js";
+import { cloneDefaults, normalizeSettings } from "../shared/defaults.js";
 import {
   buildRelativeDestination,
   detectFileType,
   formatHost,
+  isInternalUrl,
   matchPattern,
   sanitizeFilename,
   sanitizeSegment,
@@ -185,4 +186,83 @@ test("detectFileType and template sync helpers work cleanly", () => {
   assert.equal(detectFileType("archive.unknown", settings.types).category, "Other");
   assert.equal(syncTemplateWithDateAndType("{site}/{year}/{month}", "single", true), "{site}/{type}/{year}-{month}-{day}");
   assert.equal(syncTemplateWithDateAndType("{site}/{type}/{year}/{month}/{day}", "none", false), "{site}");
+});
+
+test("allowlist mode skips sites without a rule and sorts allowed ones with the default template", () => {
+  const settings = cloneDefaults();
+  settings.allowlistOnly = true;
+  settings.rules = [
+    { id: 1, enabled: true, pattern: "discord.com", action: "allow", template: "" },
+    { id: 2, enabled: true, pattern: "*.reddit.com", action: "custom", template: "{site}/{type}" }
+  ];
+
+  const blocked = buildRelativeDestination({
+    url: "https://example.com/pic.png",
+    filename: "pic.png",
+    settings,
+    date: SAMPLE_DATE
+  });
+  assert.equal(blocked.skip, true);
+  assert.equal(blocked.reason, "Not on allowlist");
+
+  const allowed = buildRelativeDestination({
+    url: "https://cdn.discordapp.com/attachments/pic.png",
+    referrer: "https://discord.com/channels/1",
+    filename: "pic.png",
+    settings,
+    date: SAMPLE_DATE
+  });
+  assert.equal(allowed.skip, false);
+  assert.equal(allowed.relativePath, "discord.com/2026/12/05/pic.png");
+
+  const custom = buildRelativeDestination({
+    url: "https://i.reddit.com/pic.png",
+    filename: "pic.png",
+    settings,
+    date: SAMPLE_DATE
+  });
+  assert.equal(custom.relativePath, "i.reddit.com/Images/pic.png");
+});
+
+test("allow rules act like default when allowlist mode is off, and survive normalization", () => {
+  const settings = normalizeSettings({
+    rules: [{ id: 1, enabled: true, pattern: "discord.com", action: "allow", template: "junk" }]
+  });
+  assert.equal(settings.allowlistOnly, false);
+  assert.equal(settings.rules[0].action, "allow");
+  assert.equal(settings.rules[0].template, "");
+
+  const res = buildRelativeDestination({
+    url: "https://example.com/pic.png",
+    filename: "pic.png",
+    settings,
+    date: SAMPLE_DATE
+  });
+  assert.equal(res.skip, false);
+  assert.equal(res.relativePath, "example.com/2026/12/05/pic.png");
+});
+
+test("very long filenames are truncated but keep their extension", () => {
+  const long = "a".repeat(400) + ".png";
+  const clean = sanitizeFilename(long);
+  assert.ok(clean.length <= 180);
+  assert.ok(clean.endsWith(".png"));
+});
+
+test("SiteSort's own exported blob downloads are treated as internal", () => {
+  assert.equal(isInternalUrl("blob:moz-extension://1234/abcd"), true);
+  assert.equal(isInternalUrl("blob:https://figma.com/8f12"), false);
+});
+
+test("normalization repairs duplicate and missing rule ids", () => {
+  const s = normalizeSettings({
+    rules: [
+      { id: 3, pattern: "a.com", action: "ignore" },
+      { id: 3, pattern: "b.com", action: "allow" },
+      { pattern: "c.com", action: "custom", template: "{site}" }
+    ]
+  });
+  const ids = s.rules.map(r => r.id);
+  assert.equal(new Set(ids).size, 3);
+  assert.equal(s.rules[0].id, 3);
 });

@@ -1,167 +1,241 @@
 import {
+  RECENT_KEY,
+  STORAGE_KEY,
   clearRecent,
   loadRecent,
   loadSettings,
+  normalizeSettings,
   saveSettings
 } from "../shared/defaults.js";
 import {
   buildRelativeDestination,
+  detectFileType,
   extractHostFromUrl,
   findMatchingRule
 } from "../shared/path-engine.js";
+import {
+  describeStatus,
+  hydrateIcons,
+  icon,
+  renderCrumbs
+} from "../shared/ui-helpers.js";
+
+const DEFAULT_CUSTOM_TEMPLATE = "{site}/{type}/{year}";
+const MODE_BADGE = {
+  default: { text: "Default", tone: "ok" },
+  off: { text: "Not allowlisted", tone: "warn" },
+  allow: { text: "Allowed", tone: "accent" },
+  custom: { text: "Custom", tone: "violet" },
+  ignore: { text: "Ignored", tone: "danger" }
+};
 
 let state = null;
 let recentItems = [];
 let activeUrl = "";
 let activeHost = "";
+let tplSaveTimer = null;
 
 const el = id => document.getElementById(id);
 
-function nextRuleId() {
-  const max = state.rules.reduce((acc, r) => Math.max(acc, Number(r.id) || 0), 0);
-  return max + 1;
+function sitePattern(host) {
+  return (host || "").replace(/^www\./i, "").toLowerCase();
 }
 
-function getDisplayStatus() {
-  if (state.enabled) return "Sorting every download";
-  if (state.pauseLabel === "restart") return "Paused until restart";
-  if (state.pauseUntil > Date.now()) {
-    const mins = Math.max(1, Math.ceil((state.pauseUntil - Date.now()) / 60000));
-    return `Paused · ${mins}m left`;
+function isExactRule(rule) {
+  return Boolean(rule) && sitePattern(rule.pattern.trim()) === sitePattern(activeHost);
+}
+
+function nextRuleId(rules) {
+  return rules.reduce((acc, r) => Math.max(acc, Number(r.id) || 0), 0) + 1;
+}
+
+/** Which segmented button reflects the current tab's rule. */
+function currentMode(settings) {
+  const rule = findMatchingRule(activeHost, settings.rules);
+  if (!rule) return "default";
+  // Outside allowlist mode an Allow rule behaves exactly like Default.
+  if (rule.action === "allow" && !settings.allowlistOnly) return "default";
+  return rule.action;
+}
+
+/**
+ * Apply a popup choice for the current site to `settings.rules`.
+ * Only ever edits a rule written for exactly this site; broader rules (e.g. *.reddit.com)
+ * are shadowed by a new site-specific rule instead of being rewritten or deleted.
+ */
+function applyMode(settings, mode, template) {
+  const pattern = sitePattern(activeHost);
+  const matched = findMatchingRule(activeHost, settings.rules);
+  const exact = isExactRule(matched) ? matched : null;
+
+  if (mode === "default") {
+    if (exact) settings.rules = settings.rules.filter(r => r.id !== exact.id);
+    const broader = findMatchingRule(activeHost, settings.rules);
+    // In allowlist mode "Off" means not sorted, which an Ignore rule expresses; otherwise Allow == default.
+    const neutral = settings.allowlistOnly ? "ignore" : "allow";
+    if (broader && broader.action !== neutral) {
+      settings.rules.unshift({ id: nextRuleId(settings.rules), enabled: true, pattern, action: neutral, template: "" });
+    }
+    return;
   }
-  return "Paused";
+
+  let tpl = "";
+  if (mode === "custom") {
+    // A typed template is kept as-is (blank falls back to the default template in the engine).
+    tpl = typeof template === "string"
+      ? template
+      : (exact?.action === "custom" && exact.template) ||
+        (matched?.action === "custom" && matched.template) ||
+        DEFAULT_CUSTOM_TEMPLATE;
+  }
+
+  if (exact) {
+    exact.action = mode;
+    exact.enabled = true;
+    exact.template = tpl;
+  } else {
+    settings.rules.unshift({ id: nextRuleId(settings.rules), enabled: true, pattern, action: mode, template: tpl });
+  }
 }
 
-function getCleanSitePattern(host) {
-  return (host || "").replace(/^www\./i, "");
+/** Read-modify-write against storage so a popup edit never overwrites changes made in the options page. */
+async function updateSettings(mutate) {
+  const fresh = await loadSettings();
+  mutate(fresh);
+  state = await saveSettings(fresh);
+  return state;
 }
+
+/* ---------------- Rendering ---------------- */
 
 function renderHeader() {
+  const status = describeStatus(state);
   el("masterToggle").checked = state.enabled;
-  el("statusLabel").textContent = getDisplayStatus();
+  el("statusLabel").textContent = state.enabled ? status.detail : `${status.title} · ${status.detail}`;
+  el("popupHead").classList.toggle("paused", !state.enabled);
 
-  document.querySelectorAll("#pauseRow .pause-btn").forEach(btn => {
-    const active = !state.enabled && state.pauseLabel === btn.dataset.pause;
-    btn.classList.toggle("active", active);
+  document.querySelectorAll("#pauseRow .seg-btn").forEach(btn => {
+    btn.classList.toggle("active", !state.enabled && state.pauseLabel === btn.dataset.pause);
   });
 }
 
 function renderActiveTab() {
   const hasSite = Boolean(activeHost);
-  el("activeDomain").textContent = hasSite ? getCleanSitePattern(activeHost) : "Not a web page";
+  el("activeDomain").textContent = hasSite ? sitePattern(activeHost) : "Not a web page";
 
-  document.querySelectorAll("#overrideMode .radio-pill").forEach(btn => {
+  const mode = hasSite ? currentMode(state) : null;
+  document.querySelectorAll("#overrideMode .seg-btn").forEach(btn => {
     btn.disabled = !hasSite;
+    if (btn.dataset.mode === "allow") btn.classList.toggle("hidden", !state.allowlistOnly);
+    if (btn.dataset.mode === "default") btn.textContent = state.allowlistOnly ? "Off" : "Default";
+    btn.classList.toggle("active", btn.dataset.mode === mode);
   });
 
-  const rule = hasSite ? findMatchingRule(activeHost, state.rules) : null;
-  const mode = !rule ? "default" : (rule.action === "ignore" ? "ignore" : "custom");
-
-  document.querySelectorAll("#overrideMode .radio-pill").forEach(btn => {
-    btn.classList.toggle("active", hasSite && btn.dataset.mode === mode);
-  });
-
+  const pill = el("rulePill");
   const tplInput = el("customTplInput");
-  if (hasSite && mode === "custom") {
+
+  if (!hasSite) {
+    pill.className = "badge plain";
+    pill.textContent = "—";
+    tplInput.classList.add("hidden");
+    el("miniPath").textContent = "";
+    el("miniNote").textContent = "Open a website to see where its downloads go.";
+    el("miniNote").className = "dest-note";
+    return;
+  }
+
+  const badgeKey = mode === "default" && state.allowlistOnly ? "off" : mode;
+  pill.className = `badge ${MODE_BADGE[badgeKey].tone}`;
+  pill.textContent = MODE_BADGE[badgeKey].text;
+
+  if (mode === "custom") {
     tplInput.classList.remove("hidden");
     if (document.activeElement !== tplInput) {
-      tplInput.value = rule.template;
+      tplInput.value = findMatchingRule(activeHost, state.rules)?.template || "";
     }
   } else {
     tplInput.classList.add("hidden");
   }
 
-  const pill = el("rulePill");
-  if (!hasSite) {
-    pill.textContent = "—";
-    pill.className = "rule-text";
-    el("miniPath").textContent = "Open any website to preview its destination.";
-    return;
-  }
-
-  if (mode === "ignore") {
-    pill.textContent = "Ignored";
-    pill.className = "rule-text ignore";
-  } else if (mode === "custom") {
-    pill.textContent = "Custom";
-    pill.className = "rule-text custom";
-  } else {
-    pill.textContent = "Default";
-    pill.className = "rule-text";
-  }
-
   const dest = buildRelativeDestination({
     url: activeUrl,
     host: activeHost,
-    filename: "file.pdf",
+    filename: "example.pdf",
     settings: state,
     date: new Date()
   });
+  renderCrumbs(el("miniPath"), dest.segments, { skipped: dest.skip });
+  el("miniNote").textContent = dest.skip ? dest.reason : "";
+  el("miniNote").className = "dest-note" + (dest.skip ? " warn" : "");
+}
 
-  el("miniPath").textContent = dest.skip
-    ? `→ Downloads/file.pdf (${dest.reason})`
-    : `→ Downloads/${dest.relativePath}`;
+function relativeTime(ts) {
+  if (!ts) return "";
+  const mins = Math.round((Date.now() - ts) / 60000);
+  if (mins < 1) return "now";
+  if (mins < 60) return `${mins}m`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours}h`;
+  const days = Math.round(hours / 24);
+  return days === 1 ? "1 day" : `${days} days`;
 }
 
 function renderRecent() {
   const list = el("recentList");
   list.textContent = "";
-
-  const clearBtn = el("clearRecentBtn");
-  clearBtn.classList.toggle("hidden", recentItems.length === 0);
+  el("clearRecentBtn").classList.toggle("hidden", recentItems.length === 0);
 
   if (recentItems.length === 0) {
     const empty = document.createElement("div");
     empty.className = "recent-empty";
-    empty.textContent = "No sorted downloads yet.";
+    empty.append(icon("folder", 22), document.createTextNode("Sorted downloads will show up here."));
     list.appendChild(empty);
     return;
   }
 
-  recentItems.slice(0, 5).forEach(item => {
+  recentItems.slice(0, 6).forEach(item => {
     const row = document.createElement("div");
     row.className = "recent-item";
+
+    const name = item.filename || "download";
+    const type = detectFileType(name, state.types);
+    const tile = document.createElement("span");
+    tile.className = "file-tile";
+    tile.dataset.cat = type.category;
+    tile.textContent = type.ext === "noext" ? "—" : type.ext.slice(0, 4);
 
     const info = document.createElement("div");
     info.className = "recent-info";
     const file = document.createElement("span");
     file.className = "recent-file";
-    file.textContent = item.filename || "download";
+    file.textContent = name;
+    file.title = name;
     const dest = document.createElement("span");
     dest.className = "recent-dest";
     dest.textContent = `${item.folder}/`;
+    dest.title = `Downloads/${item.folder}/`;
     info.append(file, dest);
+
+    const time = document.createElement("span");
+    time.className = "recent-time";
+    time.textContent = relativeTime(item.timestamp);
 
     const openBtn = document.createElement("button");
     openBtn.type = "button";
     openBtn.className = "icon-btn folder-btn";
     openBtn.title = "Show in folder";
-    openBtn.setAttribute("aria-label", `Show ${item.filename} in folder`);
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("width", "13");
-    svg.setAttribute("height", "13");
-    svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("fill", "none");
-    svg.setAttribute("stroke", "currentColor");
-    svg.setAttribute("stroke-width", "1.8");
-    svg.setAttribute("stroke-linecap", "round");
-    svg.setAttribute("stroke-linejoin", "round");
-    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    path.setAttribute("d", "M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z");
-    svg.appendChild(path);
-    openBtn.appendChild(svg);
-
+    openBtn.setAttribute("aria-label", `Show ${name} in folder`);
+    openBtn.appendChild(icon("folder", 15));
     openBtn.addEventListener("click", async () => {
       try {
-        if (typeof item.id === "number") {
-          await browser.downloads.show(item.id);
-        }
+        if (typeof item.id === "number") await browser.downloads.show(item.id);
       } catch {
-        // File may have been moved/deleted.
+        openBtn.disabled = true;
+        openBtn.title = "File was moved or deleted";
       }
     });
 
-    row.append(info, openBtn);
+    row.append(tile, info, time, openBtn);
     list.appendChild(row);
   });
 }
@@ -172,83 +246,60 @@ function renderAll() {
   renderRecent();
 }
 
+/* ---------------- Events ---------------- */
+
+async function sendRuntime(msg) {
+  const res = await browser.runtime.sendMessage(msg);
+  if (res?.settings) state = normalizeSettings(res.settings);
+  renderAll();
+}
+
 function openOptions() {
   browser.runtime.openOptionsPage();
   window.close();
 }
 
 function bindEvents() {
-  el("gearBtn").addEventListener("click", openOptions);
   el("openOptionsBtn").addEventListener("click", openOptions);
 
-  el("masterToggle").addEventListener("change", async e => {
-    const msg = e.target.checked
+  el("masterToggle").addEventListener("change", e => {
+    sendRuntime(e.target.checked
       ? { type: "sitesort:resume" }
-      : { type: "sitesort:pause", label: "manual", durationMs: 0 };
-    const res = await browser.runtime.sendMessage(msg);
-    if (res?.settings) state = res.settings;
-    renderAll();
+      : { type: "sitesort:pause", label: "manual", durationMs: 0 });
   });
 
-  document.querySelectorAll("#pauseRow .pause-btn").forEach(btn => {
-    btn.addEventListener("click", async () => {
+  document.querySelectorAll("#pauseRow .seg-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
       const label = btn.dataset.pause;
-      const durationMs = Number(btn.dataset.ms) || 0;
       const alreadyActive = !state.enabled && state.pauseLabel === label;
-      const msg = alreadyActive
+      sendRuntime(alreadyActive
         ? { type: "sitesort:resume" }
-        : { type: "sitesort:pause", label, durationMs };
-      const res = await browser.runtime.sendMessage(msg);
-      if (res?.settings) state = res.settings;
-      renderAll();
+        : { type: "sitesort:pause", label, durationMs: Number(btn.dataset.ms) || 0 });
     });
   });
 
-  document.querySelectorAll("#overrideMode .radio-pill").forEach(btn => {
+  document.querySelectorAll("#overrideMode .seg-btn").forEach(btn => {
     btn.addEventListener("click", async () => {
       if (!activeHost) return;
-      const mode = btn.dataset.mode;
-      const existing = findMatchingRule(activeHost, state.rules);
-      const pattern = getCleanSitePattern(activeHost);
-
-      if (mode === "default") {
-        if (existing) {
-          state.rules = state.rules.filter(r => r.id !== existing.id);
-        }
-      } else if (mode === "ignore") {
-        if (existing) {
-          existing.action = "ignore";
-          existing.enabled = true;
-          existing.template = "";
-        } else {
-          state.rules.unshift({ id: nextRuleId(), enabled: true, pattern, action: "ignore", template: "" });
-        }
-      } else {
-        if (existing) {
-          existing.action = "custom";
-          existing.enabled = true;
-          if (!existing.template) existing.template = "{site}/{type}/{year}";
-        } else {
-          state.rules.unshift({ id: nextRuleId(), enabled: true, pattern, action: "custom", template: "{site}/{type}/{year}" });
-        }
-      }
-
-      state = await saveSettings(state);
+      clearTimeout(tplSaveTimer);
+      tplSaveTimer = null;
+      await updateSettings(s => applyMode(s, btn.dataset.mode));
       renderActiveTab();
+      if (btn.dataset.mode === "custom") el("customTplInput").focus();
     });
   });
 
-  let saveTimer = null;
   el("customTplInput").addEventListener("input", e => {
     if (!activeHost) return;
-    const existing = findMatchingRule(activeHost, state.rules);
-    if (!existing || existing.action !== "custom") return;
-    existing.template = e.target.value;
+    const template = e.target.value;
+    // Preview immediately against local state, persist shortly after typing stops.
+    applyMode(state, "custom", template);
     renderActiveTab();
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(async () => {
-      state = await saveSettings(state);
-    }, 250);
+    clearTimeout(tplSaveTimer);
+    tplSaveTimer = setTimeout(() => {
+      tplSaveTimer = null;
+      updateSettings(s => applyMode(s, "custom", template)).catch(() => {});
+    }, 300);
   });
 
   el("clearRecentBtn").addEventListener("click", async () => {
@@ -256,9 +307,33 @@ function bindEvents() {
     recentItems = [];
     renderRecent();
   });
+
+  browser.storage.onChanged.addListener((changes, area) => {
+    if (area !== "local") return;
+    if (changes[RECENT_KEY]) {
+      recentItems = Array.isArray(changes[RECENT_KEY].newValue) ? changes[RECENT_KEY].newValue : [];
+      renderRecent();
+    }
+    if (changes[STORAGE_KEY]?.newValue && !tplSaveTimer) {
+      state = normalizeSettings(changes[STORAGE_KEY].newValue);
+      renderHeader();
+      renderActiveTab();
+    }
+  });
+}
+
+function showFavicon(url) {
+  const img = el("siteFavicon");
+  if (!url || !/^(https?:|data:image\/)/i.test(url)) return;
+  img.addEventListener("load", () => {
+    img.classList.remove("hidden");
+    el("siteFaviconFallback").classList.add("hidden");
+  }, { once: true });
+  img.src = url;
 }
 
 async function init() {
+  hydrateIcons();
   const [loadedState, loadedRecent, tabs] = await Promise.all([
     loadSettings(),
     loadRecent(),
@@ -269,14 +344,14 @@ async function init() {
   recentItems = loadedRecent;
   activeUrl = tabs?.[0]?.url || "";
   activeHost = extractHostFromUrl(activeUrl);
-
-  if (!state.enabled && state.pauseUntil > 0 && Date.now() >= state.pauseUntil) {
-    const res = await browser.runtime.sendMessage({ type: "sitesort:resume" });
-    if (res?.settings) state = res.settings;
-  }
+  if (activeHost) showFavicon(tabs[0].favIconUrl);
 
   bindEvents();
   renderAll();
+
+  if (!state.enabled && state.pauseUntil > 0 && Date.now() >= state.pauseUntil) {
+    sendRuntime({ type: "sitesort:resume" });
+  }
 }
 
 init();

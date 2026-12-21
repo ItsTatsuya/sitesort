@@ -31,9 +31,10 @@ A minimalist Manifest V3 Firefox & Zen Browser extension that automatically orga
 - **Website formatting** — Strip `www.`, keep or collapse subdomains, lowercase names, dot replacement (`.`, `-`, `_`), fallback folder for unknown sources.
 - **Date formatting** — Nested (`YYYY/MM/DD`), single folder (`YYYY-MM-DD`), year/month (`YYYY/MM`), or none; numeric/short/full month labels; optional day zero-padding.
 - **Per-site rules** — Wildcard patterns (e.g., `*.notion.so`) for custom folder templates or ignoring specific sites (`localhost` is ignored by default).
+- **Allowlist only mode** — Sort only sites you explicitly allow (Allow or Custom rules); every other download stays in the Downloads root.
 - **File type categories** — Customizable extension groups (`Images`, `Documents`, `Archives`, `Video`, `Audio`, `Code & Installers`) with a live filename matcher.
 - **Toolbar popup** — Master toggle, quick pause (`15 min`, `1 hour`, `Restart`), instant override for the active site, and recent downloads list with folder shortcuts.
-- **Conflict & safety controls** — Rename `(1)`, overwrite, or Ask (`Save As`), skip `blob:`/`data:` URLs, minimum size filter (`KB`), optional Private Browsing support, desktop notifications, and JSON import/export.
+- **Conflict & safety controls** — Rename `(1)`, overwrite, or Ask (`Save As`), minimum size filter (`KB`), optional Private Browsing support, desktop notifications, and JSON import/export.
 
 ## Screenshots
 
@@ -51,13 +52,18 @@ A minimalist Manifest V3 Firefox & Zen Browser extension that automatically orga
 # Run path & rule engine unit tests
 node --test tests/path-engine.test.js
 
+# Browser end-to-end tests over Marionette (see tests/e2e/README.md)
+python tests/e2e/test_downloads.py
+python tests/e2e/test_ui.py
+
 # Build dist/sitesort-<version>.xpi and .zip
 python scripts/package.py
 ```
 
 ## Firefox notes
 - WebExtensions can only save relative subfolders inside Firefox's configured **Downloads** folder.
-- Because Firefox does not support `downloads.onDeterminingFilename`, SiteSort intercepts `downloads.onCreated`, cancels the original download, and restarts it with the target subfolder via `downloads.download()`. For safety, `blob:` and `data:` URLs are skipped by default.
+- Because Firefox does not support `downloads.onDeterminingFilename`, SiteSort intercepts `downloads.onCreated` and re-downloads the file into the target subfolder via `downloads.download()`. The original is only cancelled (or deleted, if it already finished) once the sorted copy has started successfully with the same content type, so links that can't be fetched twice (form POSTs, one-time or expiring URLs) are left untouched in the Downloads root instead of being lost.
+- Page-generated `blob:` and `data:` downloads are always left in the Downloads root: Firefox does not allow extensions to re-download them.
 - To sort downloads in Private Browsing windows, enable **Run in Private Windows** in `about:addons` → SiteSort and check the matching option in Settings.
 
 ## License

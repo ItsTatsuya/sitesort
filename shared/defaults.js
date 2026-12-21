@@ -2,6 +2,7 @@ export const STORAGE_KEY = "sitesort_settings_v1";
 export const RECENT_KEY = "sitesort_recent_v1";
 export const PAUSE_ALARM_NAME = "sitesort_resume_pause";
 export const MAX_RECENT_ITEMS = 20;
+export const RULE_ACTIONS = ["allow", "custom", "ignore"];
 
 export const PRESETS = [
   { label: "Site / Y / M / D", tpl: "{site}/{year}/{month}/{day}", dateLayout: "nested", useType: false },
@@ -50,8 +51,9 @@ export const DEFAULT_SETTINGS = {
   conflict: "uniquify", // "uniquify" | "overwrite" | "prompt"
   notify: true,
   privateWin: false,
-  skipBlob: true,
+  skipBlob: true,      // legacy: blob:/data: downloads are always left alone (Firefox can't re-download them)
   minKb: 0,
+  allowlistOnly: false, // true = only sort sites matching an Allow/Custom rule
   rules: [
     { id: 1, enabled: true, pattern: "localhost", action: "ignore", template: "" }
   ],
@@ -96,18 +98,30 @@ export function normalizeSettings(raw) {
     notify: typeof raw.notify === "boolean" ? raw.notify : base.notify,
     privateWin: typeof raw.privateWin === "boolean" ? raw.privateWin : base.privateWin,
     skipBlob: typeof raw.skipBlob === "boolean" ? raw.skipBlob : base.skipBlob,
-    minKb: Number.isFinite(Number(raw.minKb)) ? Math.max(0, Number(raw.minKb)) : 0
+    minKb: Number.isFinite(Number(raw.minKb)) ? Math.max(0, Number(raw.minKb)) : 0,
+    allowlistOnly: typeof raw.allowlistOnly === "boolean" ? raw.allowlistOnly : base.allowlistOnly
   };
 
   if (Array.isArray(raw.rules)) {
+    const seenIds = new Set();
+    let maxId = raw.rules.reduce((acc, r) => Math.max(acc, Number(r?.id) || 0), 0);
     merged.rules = raw.rules
       .filter(r => r && typeof r.pattern === "string" && r.pattern.trim())
-      .map((r, idx) => ({
-        id: Number.isFinite(Number(r.id)) ? Number(r.id) : idx + 1,
+      .map(r => {
+        // Imported/hand-edited JSON can carry duplicate or missing ids; removing one rule must never remove another.
+        let id = Number(r.id);
+        if (!Number.isInteger(id) || id <= 0 || seenIds.has(id)) id = ++maxId;
+        seenIds.add(id);
+        return { ...r, id };
+      })
+      .map(r => ({
+        id: r.id,
         enabled: r.enabled !== false,
         pattern: r.pattern.trim(),
-        action: r.action === "ignore" ? "ignore" : "custom",
-        template: r.action === "ignore" ? "" : (typeof r.template === "string" ? r.template.trim() : "{site}/{year}/{month}")
+        action: RULE_ACTIONS.includes(r.action) ? r.action : "custom",
+        template: r.action === "custom"
+          ? (typeof r.template === "string" ? r.template.trim() : "{site}/{year}/{month}")
+          : ""
       }));
   }
 
@@ -148,11 +162,18 @@ export async function loadRecent() {
   return Array.isArray(data[RECENT_KEY]) ? data[RECENT_KEY] : [];
 }
 
-export async function addRecent(entry) {
-  const list = await loadRecent();
-  const next = [entry, ...list.filter(item => item.id !== entry.id)].slice(0, MAX_RECENT_ITEMS);
-  await browser.storage.local.set({ [RECENT_KEY]: next });
-  return next;
+// Serialize read-modify-write so simultaneous downloads don't overwrite each other's entries.
+let recentQueue = Promise.resolve();
+
+export function addRecent(entry) {
+  const run = recentQueue.then(async () => {
+    const list = await loadRecent();
+    const next = [entry, ...list.filter(item => item.id !== entry.id)].slice(0, MAX_RECENT_ITEMS);
+    await browser.storage.local.set({ [RECENT_KEY]: next });
+    return next;
+  });
+  recentQueue = run.catch(() => {});
+  return run;
 }
 
 export async function clearRecent() {
