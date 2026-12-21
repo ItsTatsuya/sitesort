@@ -13,15 +13,14 @@ A minimalist Manifest V3 Firefox & Zen Browser extension that automatically orga
 
 ## Install
 
-> **Note on Mozilla signing:** The `.xpi` attached to the release is currently **unsigned**. Regular release builds of Firefox/Zen require add-ons to be signed by Mozilla (AMO) for permanent one-click installation.
+Release builds are **signed by Mozilla**, so they install permanently in any Firefox or Zen Browser (121+), with no `about:config` changes:
 
-- **Firefox Developer Edition / Nightly / ESR / Zen (unsigned add-ons allowed):**
-  1. Open `about:config` and set `xpinstall.signatures.required` to `false` (not available on standard Firefox release).
-  2. Click the **Install for Firefox / Zen (`.xpi`)** button above (or download the `.xpi` and drag it into `about:addons`).
-- **Standard Firefox / Zen (no config changes, temporary session):**
-  1. Download and unzip `sitesort-<version>.zip` from the [latest release](https://github.com/ItsTatsuya/sitesort/releases/latest).
-  2. Open `about:debugging#/runtime/this-firefox`.
-  3. Click **Load Temporary Add-on…** and select `manifest.json`.
+1. Click the **Install for Firefox / Zen** button above (or download `sitesort.xpi` from the [latest release](https://github.com/ItsTatsuya/sitesort/releases/latest)).
+2. Confirm the install prompt. If the browser downloads the file instead of prompting, drag it onto `about:addons`.
+
+Updates aren't automatic (SiteSort is distributed outside the add-ons store), so install the latest release over the old one to upgrade.
+
+**Trying a development build:** unzip `sitesort-<version>.zip` (or clone this repo), open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…** and select `manifest.json`. Temporary add-ons are removed when the browser restarts.
 
 *(For maintainers: add your AMO API credentials as the `AMO_JWT_ISSUER` (JWT issuer) and `AMO_JWT_SECRET` (JWT secret) repository secrets — get them at [addons.mozilla.org/developers/addon/api/key](https://addons.mozilla.org/en-US/developers/addon/api/key/). [release.yml](.github/workflows/release.yml) then signs the `.xpi` as an unlisted add-on whenever a `v*` tag is pushed, and the release ships the signed build. Each version can only be signed once, so bump `manifest.json` before tagging.)*
 
