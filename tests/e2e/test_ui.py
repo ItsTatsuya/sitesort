@@ -128,7 +128,7 @@ def options_renders(b):
         };""")
         check("options: everything renders", counts["presets"] == 6 and counts["tokens"] == 8 and counts["crumbs"] >= 5
               and counts["rules"] == 1 and counts["types"] == 6 and counts["icons"] == 0, counts)
-        check("options: version from manifest", counts["ver"] == "Version 1.1.0", counts["ver"])
+        check("options: version from manifest", counts["ver"] == "Version " + json.loads((EXT_DIR / "manifest.json").read_text())["version"], counts["ver"])
         check("options: default preset highlighted", counts["activePreset"] == "Site / Y / M / D", counts)
         p.click('.nav-item[data-tab="rules"]')
         tab = p.js("return { title: document.getElementById('pageTitle').textContent, rulesHidden: document.getElementById('tab-rules').classList.contains('hidden'), sel: document.querySelector('.nav-item[data-tab=rules]').getAttribute('aria-selected') };")
