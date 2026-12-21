@@ -5,6 +5,9 @@ const MONTH_FULL = [
 ];
 
 const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
+// Most filesystems cap a single name at 255 bytes; leave headroom for " (1)" uniquify suffixes and UTF-8.
+const MAX_FILENAME_LENGTH = 180;
+const patternCache = new Map();
 
 // Common two-part public suffixes so {domain} handles e.g. bbc.co.uk -> bbc.co.uk
 const MULTI_PART_TLDS = new Set([
@@ -46,7 +49,17 @@ export function sanitizeFilename(raw, fallback = "download") {
 
   if (!s || s === "." || s === "..") return fallback;
   if (WINDOWS_RESERVED.test(s)) s = "_" + s;
-  return s;
+  return truncateFilename(s, MAX_FILENAME_LENGTH);
+}
+
+/** Shorten a filename to `max` characters, keeping a short extension intact. */
+export function truncateFilename(name, max) {
+  const s = String(name || "");
+  if (s.length <= max) return s;
+  const dot = s.lastIndexOf(".");
+  const ext = dot > 0 && s.length - dot <= 16 ? s.slice(dot) : "";
+  const stem = s.slice(0, Math.max(1, max - ext.length)).replace(/[.\s]+$/g, "");
+  return (stem || "download") + ext;
 }
 
 export function extractBasename(filePath) {
@@ -68,6 +81,7 @@ export function isInternalUrl(url) {
     lower.startsWith("about:") ||
     lower.startsWith("chrome:") ||
     lower.startsWith("moz-extension:") ||
+    lower.startsWith("blob:moz-extension:") ||
     lower.startsWith("resource:") ||
     lower.startsWith("file:") ||
     lower.startsWith("view-source:")
@@ -175,8 +189,14 @@ export function matchPattern(host, pattern) {
     return h === base || h.endsWith("." + base);
   }
   if (p.includes("*")) {
-    const escaped = p.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*");
-    return new RegExp("^" + escaped + "$").test(h);
+    let re = patternCache.get(p);
+    if (!re) {
+      const escaped = p.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*");
+      re = new RegExp("^" + escaped + "$");
+      if (patternCache.size > 200) patternCache.clear();
+      patternCache.set(p, re);
+    }
+    return re.test(h);
   }
   return h === p || h.endsWith("." + p);
 }
@@ -273,10 +293,11 @@ export function buildRelativeDestination({
     };
   }
 
-  if (isBlob && settings.skipBlob) {
+  // Firefox won't let extensions re-download page-generated blob:/data: URLs, so these can't be moved.
+  if (isBlob) {
     return {
       skip: true,
-      reason: "Skipped blob:/data: URL",
+      reason: "Page-generated file (blob:/data:)",
       badgeKind: "warn",
       segments: [{ text: safeFile, kind: "file" }],
       folder: "",
@@ -315,7 +336,20 @@ export function buildRelativeDestination({
     };
   }
 
-  const tpl = (rule && rule.action === "custom" && rule.template.trim())
+  if (settings.allowlistOnly && !rule) {
+    return {
+      skip: true,
+      reason: effectiveHost ? "Not on allowlist" : "No site detected (allowlist mode)",
+      badgeKind: "warn",
+      segments: [{ text: safeFile, kind: "file" }],
+      folder: "",
+      relativePath: safeFile,
+      rule: null,
+      host: effectiveHost
+    };
+  }
+
+  const tpl = (rule && rule.action === "custom" && rule.template && rule.template.trim())
     ? rule.template.trim()
     : (settings.template || "{site}").trim();
 
@@ -375,7 +409,9 @@ export function buildRelativeDestination({
 
   return {
     skip: false,
-    reason: rule ? `Rule match: ${rule.pattern}` : "Default template",
+    reason: rule
+      ? (rule.action === "allow" ? `Allowed: ${rule.pattern}` : `Rule match: ${rule.pattern}`)
+      : "Default template",
     badgeKind: rule ? "default" : "ok",
     segments: [...folderSegments, { text: safeFile, kind: "file" }],
     folder,

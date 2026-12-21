@@ -1,6 +1,7 @@
 import {
   PRESETS,
   PREVIEW_SAMPLES,
+  RULE_ACTIONS,
   STORAGE_KEY,
   TOKENS,
   loadSettings,
@@ -13,44 +14,100 @@ import {
   detectFileType,
   syncTemplateWithDateAndType
 } from "../shared/path-engine.js";
+import {
+  badgeTone,
+  describeStatus,
+  hydrateIcons,
+  icon,
+  renderCrumbs
+} from "../shared/ui-helpers.js";
+
+const SAVE_DELAY_MS = 400;
+const RUNTIME_FIELDS = ["enabled", "pauseUntil", "pauseLabel"];
+
+const TABS = {
+  options: { title: "General", sub: "How downloads are organised into folders." },
+  rules: { title: "Site rules", sub: "Per-site overrides, ignores and the allowlist." },
+  types: { title: "File types", sub: "Categories used by the {type} token." }
+};
+
+const ACTION_META = {
+  allow: { label: "Allow", tone: "accent", hint: "Sorted with your default template." },
+  custom: { label: "Custom", tone: "violet", hint: "Sorted with the template below." },
+  ignore: { label: "Ignore", tone: "danger", hint: "Left in the Downloads root, never sorted." }
+};
 
 let state = null;
+let lastSavedJson = "";
+let saveTimer = null;
 let selectedSampleId = PREVIEW_SAMPLES[0].id;
+let newRuleAction = "allow";
 let toastTimer = null;
-
-const TAB_TITLES = {
-  options: "General",
-  rules: "Site Rules",
-  types: "File Types"
-};
+let saveStateTimer = null;
 
 const el = id => document.getElementById(id);
 
+/* ---------------- Saving ---------------- */
+
+function setSaveState(kind, text) {
+  const node = el("saveState");
+  node.classList.remove("saving", "saved-now", "error");
+  if (kind) node.classList.add(kind);
+  el("saveStateText").textContent = text;
+  clearTimeout(saveStateTimer);
+  if (kind === "saved-now") {
+    saveStateTimer = setTimeout(() => setSaveState("", "All changes saved"), 1600);
+  }
+}
+
+async function flushSave() {
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  try {
+    // Pause/resume is owned by the background script; never write back a stale copy of it.
+    const stored = await loadSettings();
+    for (const key of RUNTIME_FIELDS) state[key] = stored[key];
+    state = await saveSettings(state);
+    lastSavedJson = JSON.stringify(state);
+    setSaveState("saved-now", "Saved");
+  } catch (err) {
+    console.error("[SiteSort] save failed:", err);
+    setSaveState("error", "Couldn't save");
+  }
+  renderGlobalStatus();
+}
+
+/** Debounced autosave for typing; structural changes call flushSave() directly. */
+function scheduleSave() {
+  setSaveState("saving", "Saving…");
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(flushSave, SAVE_DELAY_MS);
+}
+
 function showToast(msg, isError = false) {
-  const toast = el("saveToast");
+  const toast = el("toast");
   toast.textContent = msg;
   toast.classList.toggle("error", isError);
   toast.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.remove("show"), 2000);
+  toastTimer = setTimeout(() => toast.classList.remove("show"), 2200);
 }
+
+/* ---------------- Rendering ---------------- */
+
+// `state` is replaced after every save and every external change, so event handlers must look
+// rules/types up again when they fire instead of holding on to the object they were rendered from.
+const liveRule = id => state.rules.find(r => r.id === id);
+const liveType = key => state.types.find(t => t.key === key);
 
 function nextRuleId() {
-  const max = state.rules.reduce((acc, r) => Math.max(acc, Number(r.id) || 0), 0);
-  return max + 1;
-}
-
-function formatTodayBadge() {
-  const now = new Date();
-  el("todayBadge").textContent = now.toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric"
-  });
+  return state.rules.reduce((acc, r) => Math.max(acc, Number(r.id) || 0), 0) + 1;
 }
 
 function switchTab(tabName) {
-  el("pageTitle").textContent = TAB_TITLES[tabName] || "General";
+  const meta = TABS[tabName] || TABS.options;
+  el("pageTitle").textContent = meta.title;
+  el("pageSub").textContent = meta.sub;
   document.querySelectorAll(".nav-item").forEach(btn => {
     const active = btn.dataset.tab === tabName;
     btn.classList.toggle("active", active);
@@ -63,43 +120,54 @@ function switchTab(tabName) {
 }
 
 function renderGlobalStatus() {
-  const btn = el("globalStatusBtn");
-  btn.classList.toggle("paused", !state.enabled);
-  el("globalStatusText").textContent = state.enabled
-    ? "Auto-sort On"
-    : (state.pauseLabel ? `Paused · ${state.pauseLabel}` : "Paused");
+  const status = describeStatus(state);
+  el("statusCard").classList.toggle("paused", !state.enabled);
+  el("globalToggle").checked = state.enabled;
+  el("globalStatusText").textContent = status.title;
+  el("globalStatusSub").textContent = status.detail;
+}
+
+/** Set a form control's value without fighting the user while they type in it. */
+function setControl(id, prop, value) {
+  const node = el(id);
+  if (document.activeElement === node && prop === "value") return;
+  if (node[prop] !== value) node[prop] = value;
 }
 
 function renderFormValues() {
-  el("templateInput").value = state.template;
-  el("baseFolderInput").value = state.baseFolder;
-  el("optStripWww").checked = state.stripWww;
-  el("optKeepSub").checked = state.keepSub;
-  el("optLowercase").checked = state.lowercase;
-  el("optDotStyle").value = state.dotStyle;
-  el("optFallback").value = state.fallback;
-  el("optDateLayout").value = state.dateLayout;
-  el("optMonthFmt").value = state.monthFmt;
-  el("optUseType").checked = state.useType;
-  el("optZeroPad").checked = state.zeroPad;
-  el("optNotify").checked = state.notify;
-  el("optPrivate").checked = state.privateWin;
-  el("optSkipBlob").checked = state.skipBlob;
-  el("optMinKb").value = String(state.minKb);
+  setControl("templateInput", "value", state.template);
+  setControl("baseFolderInput", "value", state.baseFolder);
+  setControl("optStripWww", "checked", state.stripWww);
+  setControl("optKeepSub", "checked", state.keepSub);
+  setControl("optLowercase", "checked", state.lowercase);
+  setControl("optDotStyle", "value", state.dotStyle);
+  setControl("optFallback", "value", state.fallback);
+  setControl("optDateLayout", "value", state.dateLayout);
+  setControl("optMonthFmt", "value", state.monthFmt);
+  setControl("optUseType", "checked", state.useType);
+  setControl("optZeroPad", "checked", state.zeroPad);
+  setControl("optNotify", "checked", state.notify);
+  setControl("optPrivate", "checked", state.privateWin);
+  setControl("optAllowlistOnly", "checked", state.allowlistOnly);
+  setControl("optMinKb", "value", String(state.minKb));
 
-  document.querySelectorAll("#conflictGroup .radio-pill").forEach(btn => {
-    btn.classList.toggle("active", btn.dataset.conflict === state.conflict);
+  document.querySelectorAll("#conflictGroup .seg-btn").forEach(btn => {
+    const active = btn.dataset.conflict === state.conflict;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-checked", active ? "true" : "false");
   });
 }
 
 function renderPresets() {
   const container = el("presetGroup");
   container.textContent = "";
+  const current = state.template.trim();
   PRESETS.forEach(p => {
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "preset-btn" + (state.template.trim() === p.tpl ? " active" : "");
+    btn.className = "preset-btn" + (current === p.tpl ? " active" : "");
     btn.textContent = p.label;
+    btn.title = p.tpl;
     btn.addEventListener("click", () => {
       state.template = p.tpl;
       state.dateLayout = p.dateLayout;
@@ -107,6 +175,7 @@ function renderPresets() {
       renderFormValues();
       renderPresets();
       renderPreview();
+      scheduleSave();
     });
     container.appendChild(btn);
   });
@@ -114,7 +183,6 @@ function renderPresets() {
 
 function renderTokens() {
   const row = el("tokenRow");
-  while (row.children.length > 1) row.removeChild(row.lastChild);
   TOKENS.forEach(({ token, desc }) => {
     const btn = document.createElement("button");
     btn.type = "button";
@@ -130,16 +198,14 @@ function renderTokens() {
       el("optUseType").checked = state.useType;
       renderPresets();
       renderPreview();
+      scheduleSave();
     });
     row.appendChild(btn);
   });
 }
 
-function renderPreview() {
-  const sample = PREVIEW_SAMPLES.find(s => s.id === selectedSampleId) || PREVIEW_SAMPLES[0];
-  const now = new Date();
-
-  const res = buildRelativeDestination({
+function previewFor(sample, now) {
+  return buildRelativeDestination({
     url: sample.url,
     referrer: sample.referrer,
     host: sample.host,
@@ -148,226 +214,259 @@ function renderPreview() {
     settings: state,
     date: now
   });
+}
 
-  const bar = el("pathBar");
-  bar.textContent = "";
+function renderPreview() {
+  const sample = PREVIEW_SAMPLES.find(s => s.id === selectedSampleId) || PREVIEW_SAMPLES[0];
+  const now = new Date();
+  const res = previewFor(sample, now);
 
-  const allSegs = [{ text: "Downloads", kind: "root" }, ...res.segments];
-  allSegs.forEach((seg, idx) => {
-    if (idx > 0) {
-      const sep = document.createElement("span");
-      sep.className = "path-sep";
-      sep.textContent = "/";
-      bar.appendChild(sep);
-    }
-    const part = document.createElement("span");
-    part.className = "path-seg " + (res.skip && seg.kind !== "root" ? "ignored" : seg.kind);
-    part.textContent = seg.text;
-    bar.appendChild(part);
-  });
-
+  renderCrumbs(el("pathBar"), res.segments, { skipped: res.skip });
   el("previewSource").textContent = sample.referrer || sample.url;
 
   const badge = el("previewBadge");
-  badge.className = "preview-note " + (
-    res.badgeKind === "warn" ? "warn" :
-    res.badgeKind === "danger" ? "danger" :
-    res.badgeKind === "ok" ? "ok" : ""
-  );
-
-  if (res.rule) {
-    badge.textContent = res.rule.action === "ignore"
-      ? `${res.reason} · edit`
-      : `${res.reason} (${res.rule.template})`;
-    badge.classList.add("clickable");
-    badge.onclick = () => switchTab("rules");
-  } else {
-    badge.textContent = res.reason;
-    badge.classList.remove("clickable");
-    badge.onclick = null;
-  }
+  badge.className = `badge ${badgeTone(res)}`;
+  badge.textContent = res.reason;
+  const linksToRules = Boolean(res.rule) || res.reason === "Not on allowlist";
+  badge.classList.toggle("clickable", linksToRules);
+  badge.disabled = !linksToRules;
+  badge.title = linksToRules ? "Open site rules" : "";
 
   const strip = el("treeStrip");
   strip.textContent = "";
-  const compareSamples = [PREVIEW_SAMPLES[1], PREVIEW_SAMPLES[2], PREVIEW_SAMPLES[4]];
-  compareSamples.forEach(s => {
-    const r = buildRelativeDestination({
-      url: s.url,
-      referrer: s.referrer,
-      host: s.host,
-      filename: s.file,
-      sizeBytes: s.sizeKb * 1024,
-      settings: state,
-      date: now
-    });
+  PREVIEW_SAMPLES.filter(s => s.id !== sample.id).slice(0, 4).forEach(s => {
+    const r = previewFor(s, now);
     const row = document.createElement("div");
     row.className = "tree-row";
     const fileSpan = document.createElement("span");
     fileSpan.className = "tree-file";
     fileSpan.textContent = s.file;
     const destSpan = document.createElement("span");
-    destSpan.className = "tree-dest";
-    destSpan.textContent = r.skip ? `→ Downloads/ (ignored)` : `→ ${r.folder}/`;
+    destSpan.className = "tree-dest" + (r.skip ? " skip" : "");
+    destSpan.textContent = r.skip ? `→ Downloads/  · ${r.reason}` : `→ ${r.folder}/`;
     row.append(fileSpan, destSpan);
     strip.appendChild(row);
   });
 }
 
 function renderRules() {
-  const body = el("rulesBody");
-  body.textContent = "";
+  const list = el("rulesBody");
+  list.textContent = "";
   el("rulesCount").textContent = String(state.rules.length);
 
   if (state.rules.length === 0) {
-    const tr = document.createElement("tr");
-    const td = document.createElement("td");
-    td.colSpan = 5;
-    td.className = "empty-cell";
-    td.textContent = "No site rules yet. Every download uses your default template.";
-    tr.appendChild(td);
-    body.appendChild(tr);
+    const li = document.createElement("li");
+    li.className = "rule-empty";
+    li.textContent = state.allowlistOnly
+      ? "No rules yet. Allowlist mode is on, so nothing is sorted until you add an Allow rule."
+      : "No rules yet. Every download uses your default template.";
+    list.appendChild(li);
     return;
   }
 
   state.rules.forEach(rule => {
-    const tr = document.createElement("tr");
+    const meta = ACTION_META[rule.action] || ACTION_META.custom;
+    const li = document.createElement("li");
+    li.className = "rule-item" + (rule.enabled === false ? " disabled" : "");
 
-    const tdOn = document.createElement("td");
+    const sw = document.createElement("label");
+    sw.className = "switch sm";
+    sw.title = rule.enabled === false ? "Enable rule" : "Disable rule";
     const cb = document.createElement("input");
     cb.type = "checkbox";
-    cb.className = "check";
     cb.checked = rule.enabled !== false;
-    cb.addEventListener("change", async () => {
-      rule.enabled = cb.checked;
-      await persist("Rule updated");
+    cb.setAttribute("aria-label", `Enable rule for ${rule.pattern}`);
+    cb.addEventListener("change", () => {
+      const current = liveRule(rule.id);
+      if (!current) return;
+      current.enabled = cb.checked;
+      li.classList.toggle("disabled", !cb.checked);
       renderPreview();
+      flushSave();
     });
-    tdOn.appendChild(cb);
+    const slider = document.createElement("span");
+    slider.className = "slider";
+    sw.append(cb, slider);
 
-    const tdPat = document.createElement("td");
-    tdPat.className = "mono-cell";
-    tdPat.textContent = rule.pattern;
+    const main = document.createElement("div");
+    main.className = "rule-main";
+    const pat = document.createElement("span");
+    pat.className = "rule-pattern";
+    pat.textContent = rule.pattern;
+    pat.title = rule.pattern;
+    const tpl = document.createElement("span");
+    tpl.className = "rule-template";
+    tpl.textContent = rule.action === "ignore"
+      ? "Stays in Downloads root"
+      : (rule.action === "allow" ? "Default template" : rule.template || "Default template");
+    main.append(pat, tpl);
 
-    const tdAct = document.createElement("td");
-    const act = document.createElement("span");
-    act.className = "action-text" + (rule.action === "ignore" ? " ignore" : "");
-    act.textContent = rule.action === "ignore" ? "Ignore" : "Custom";
-    tdAct.appendChild(act);
+    const badge = document.createElement("span");
+    badge.className = `badge ${meta.tone}`;
+    badge.textContent = meta.label;
 
-    const tdTpl = document.createElement("td");
-    tdTpl.className = "mono-cell";
-    tdTpl.textContent = rule.action === "ignore" ? "Downloads root" : rule.template;
-
-    const tdDel = document.createElement("td");
-    tdDel.style.textAlign = "right";
-    const delBtn = document.createElement("button");
-    delBtn.type = "button";
-    delBtn.className = "btn danger";
-    delBtn.textContent = "Remove";
-    delBtn.addEventListener("click", async () => {
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "icon-btn danger";
+    del.title = "Remove rule";
+    del.setAttribute("aria-label", `Remove rule for ${rule.pattern}`);
+    del.appendChild(icon("trash", 15));
+    del.addEventListener("click", () => {
       state.rules = state.rules.filter(r => r.id !== rule.id);
-      await persist("Rule removed");
       renderRules();
       renderPreview();
+      flushSave();
+      showToast(`Removed ${rule.pattern}`);
     });
-    tdDel.appendChild(delBtn);
 
-    tr.append(tdOn, tdPat, tdAct, tdTpl, tdDel);
-    body.appendChild(tr);
+    li.append(sw, main, badge, del);
+    list.appendChild(li);
+  });
+}
+
+function renderNewRuleAction() {
+  document.querySelectorAll("#newRuleAction .seg-btn").forEach(btn => {
+    const active = btn.dataset.action === newRuleAction;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-checked", active ? "true" : "false");
+  });
+  el("newRuleTemplateField").classList.toggle("hidden", newRuleAction !== "custom");
+  el("newRuleHint").textContent = ACTION_META[newRuleAction].hint;
+}
+
+/** Cheap update for the filename tester: only touches classes and text. */
+function renderTypeMatch() {
+  const testName = el("testExtInput").value.trim();
+  const match = detectFileType(testName, state.types);
+  const result = el("testExtResult");
+  result.textContent = testName ? `${match.category}` : "Type a filename";
+  result.className = `badge ${testName && match.category !== "Other" ? "accent" : "plain"}`;
+
+  document.querySelectorAll("#typeGrid .type-card").forEach(card => {
+    card.classList.toggle("matched", Boolean(testName) && card.dataset.key === match.category);
+    card.querySelectorAll(".ext-chip").forEach(chip => {
+      chip.classList.toggle("hit", card.dataset.key === match.category && chip.dataset.ext === match.ext);
+    });
   });
 }
 
 function renderTypes() {
-  const testName = el("testExtInput").value.trim();
-  const match = detectFileType(testName, state.types);
-  el("testExtResult").textContent = `Matches: ${match.category}`;
-
-  const list = el("typeGrid");
-  list.textContent = "";
+  const grid = el("typeGrid");
+  grid.textContent = "";
 
   state.types.forEach(typeObj => {
-    const row = document.createElement("div");
-    row.className = "type-row" + (match.category === typeObj.key ? " matched" : "");
+    const card = document.createElement("div");
+    card.className = "card type-card" + (typeObj.enabled === false ? " off" : "");
+    card.dataset.key = typeObj.key;
 
-    const head = document.createElement("label");
+    const head = document.createElement("div");
     head.className = "type-head";
-    const cb = document.createElement("input");
-    cb.type = "checkbox";
-    cb.className = "check";
-    cb.checked = typeObj.enabled !== false;
-    cb.addEventListener("change", async () => {
-      typeObj.enabled = cb.checked;
-      await persist("Saved");
-      renderTypes();
-      renderPreview();
-    });
     const name = document.createElement("span");
     name.className = "type-name";
     name.textContent = typeObj.key;
-    head.append(cb, name);
+    const count = document.createElement("span");
+    count.className = "type-count";
+    count.textContent = `${typeObj.exts.length}`;
+    name.appendChild(count);
 
-    const body = document.createElement("div");
-    body.className = "type-body";
+    const sw = document.createElement("label");
+    sw.className = "switch sm";
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = typeObj.enabled !== false;
+    cb.setAttribute("aria-label", `Use ${typeObj.key} category`);
+    cb.addEventListener("change", () => {
+      const current = liveType(typeObj.key);
+      if (!current) return;
+      current.enabled = cb.checked;
+      card.classList.toggle("off", !cb.checked);
+      renderTypeMatch();
+      renderPreview();
+      flushSave();
+    });
+    const slider = document.createElement("span");
+    slider.className = "slider";
+    sw.append(cb, slider);
+    head.append(name, sw);
 
     const extList = document.createElement("div");
     extList.className = "ext-list";
     typeObj.exts.forEach(ext => {
       const chip = document.createElement("span");
       chip.className = "ext-chip";
-      chip.append(document.createTextNode(`.${ext} `));
+      chip.dataset.ext = ext;
+      chip.append(document.createTextNode(`.${ext}`));
       const rm = document.createElement("button");
       rm.type = "button";
-      rm.textContent = "×";
       rm.setAttribute("aria-label", `Remove .${ext}`);
-      rm.addEventListener("click", async () => {
-        typeObj.exts = typeObj.exts.filter(x => x !== ext);
-        await persist("Removed");
+      rm.appendChild(icon("x", 11));
+      rm.addEventListener("click", () => {
+        const current = liveType(typeObj.key);
+        if (!current) return;
+        current.exts = current.exts.filter(x => x !== ext);
         renderTypes();
         renderPreview();
+        flushSave();
       });
       chip.appendChild(rm);
       extList.appendChild(chip);
     });
 
-    const addRow = document.createElement("div");
+    const addRow = document.createElement("form");
     addRow.className = "ext-add";
     const inp = document.createElement("input");
     inp.type = "text";
     inp.className = "input mono";
     inp.placeholder = "Add extension";
+    inp.spellcheck = false;
+    inp.setAttribute("aria-label", `Add extension to ${typeObj.key}`);
     const addBtn = document.createElement("button");
-    addBtn.type = "button";
+    addBtn.type = "submit";
     addBtn.className = "btn sm";
     addBtn.textContent = "Add";
-
-    const doAdd = async () => {
-      const clean = inp.value.trim().toLowerCase().replace(/^\./, "");
-      if (!clean || typeObj.exts.includes(clean)) return;
-      typeObj.exts.push(clean);
-      inp.value = "";
-      await persist("Added");
+    addRow.addEventListener("submit", e => {
+      e.preventDefault();
+      const clean = inp.value.trim().toLowerCase().replace(/^\.+/, "");
+      if (!clean || /[\s/\\]/.test(clean)) return;
+      // An extension belongs to one category: move it rather than leave a duplicate that never matches.
+      const current = liveType(typeObj.key);
+      if (!current) return;
+      const owner = state.types.find(t => t.exts.includes(clean));
+      if (owner === current) { inp.value = ""; return; }
+      if (owner) owner.exts = owner.exts.filter(x => x !== clean);
+      current.exts.push(clean);
       renderTypes();
       renderPreview();
-    };
-    addBtn.addEventListener("click", doAdd);
-    inp.addEventListener("keydown", e => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        doAdd();
-      }
+      flushSave();
+      if (owner) showToast(`.${clean} moved from ${owner.key}`);
+      grid.querySelector(`.type-card[data-key="${CSS.escape(typeObj.key)}"] .ext-add input`)?.focus();
     });
     addRow.append(inp, addBtn);
 
-    body.append(extList, addRow);
-    row.append(head, body);
-    list.appendChild(row);
+    card.append(head, extList, addRow);
+    grid.appendChild(card);
   });
+
+  renderTypeMatch();
 }
 
-async function persist(toastMsg = "Saved") {
-  state = await saveSettings(state);
+function renderAll() {
   renderGlobalStatus();
-  showToast(toastMsg);
+  renderFormValues();
+  renderPresets();
+  renderPreview();
+  renderRules();
+  renderTypes();
+}
+
+/* ---------------- Events ---------------- */
+
+function bindSetting(id, key, { prop = "checked", event = "change", parse = v => v, immediate = true } = {}) {
+  el(id).addEventListener(event, e => {
+    state[key] = parse(e.target[prop]);
+    renderPreview();
+    if (immediate) flushSave(); else scheduleSave();
+  });
 }
 
 function bindEvents() {
@@ -375,17 +474,16 @@ function bindEvents() {
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
   });
 
-  el("globalStatusBtn").addEventListener("click", async () => {
-    if (state.enabled) {
-      const res = await browser.runtime.sendMessage({ type: "sitesort:pause", label: "manual", durationMs: 0 });
-      if (res?.settings) state = res.settings;
-    } else {
-      const res = await browser.runtime.sendMessage({ type: "sitesort:resume" });
-      if (res?.settings) state = res.settings;
+  el("globalToggle").addEventListener("change", async e => {
+    const msg = e.target.checked
+      ? { type: "sitesort:resume" }
+      : { type: "sitesort:pause", label: "manual", durationMs: 0 };
+    const res = await browser.runtime.sendMessage(msg);
+    if (res?.settings) {
+      for (const key of RUNTIME_FIELDS) state[key] = res.settings[key];
     }
     renderGlobalStatus();
     renderPreview();
-    showToast(state.enabled ? "Auto-sort On" : "Paused");
   });
 
   el("sampleSelect").addEventListener("change", e => {
@@ -393,85 +491,103 @@ function bindEvents() {
     renderPreview();
   });
 
+  el("previewBadge").addEventListener("click", () => switchTab("rules"));
+
   el("templateInput").addEventListener("input", e => {
     state.template = e.target.value;
     state.useType = state.template.includes("{type}");
     el("optUseType").checked = state.useType;
     renderPresets();
     renderPreview();
+    scheduleSave();
   });
 
-  el("baseFolderInput").addEventListener("input", e => {
-    state.baseFolder = e.target.value;
+  bindSetting("baseFolderInput", "baseFolder", { prop: "value", event: "input", immediate: false });
+  bindSetting("optFallback", "fallback", { prop: "value", event: "input", immediate: false });
+  bindSetting("optMinKb", "minKb", {
+    prop: "value",
+    event: "input",
+    immediate: false,
+    parse: v => Math.max(0, Math.floor(Number(v)) || 0)
+  });
+  bindSetting("optStripWww", "stripWww");
+  bindSetting("optKeepSub", "keepSub");
+  bindSetting("optLowercase", "lowercase");
+  bindSetting("optDotStyle", "dotStyle", { prop: "value" });
+  bindSetting("optMonthFmt", "monthFmt", { prop: "value" });
+  bindSetting("optZeroPad", "zeroPad");
+  bindSetting("optNotify", "notify");
+  bindSetting("optPrivate", "privateWin");
+
+  el("optAllowlistOnly").addEventListener("change", e => {
+    state.allowlistOnly = e.target.checked;
+    renderRules();
     renderPreview();
+    flushSave();
+    showToast(state.allowlistOnly ? "Allowlist mode on" : "Allowlist mode off");
   });
 
-  el("optStripWww").addEventListener("change", e => { state.stripWww = e.target.checked; renderPreview(); });
-  el("optKeepSub").addEventListener("change", e => { state.keepSub = e.target.checked; renderPreview(); });
-  el("optLowercase").addEventListener("change", e => { state.lowercase = e.target.checked; renderPreview(); });
-  el("optDotStyle").addEventListener("change", e => { state.dotStyle = e.target.value; renderPreview(); });
-  el("optFallback").addEventListener("input", e => { state.fallback = e.target.value; renderPreview(); });
-  el("optMonthFmt").addEventListener("change", e => { state.monthFmt = e.target.value; renderPreview(); });
-  el("optZeroPad").addEventListener("change", e => { state.zeroPad = e.target.checked; renderPreview(); });
-  el("optNotify").addEventListener("change", e => { state.notify = e.target.checked; });
-  el("optPrivate").addEventListener("change", e => { state.privateWin = e.target.checked; });
-  el("optSkipBlob").addEventListener("change", e => { state.skipBlob = e.target.checked; renderPreview(); });
-  el("optMinKb").addEventListener("input", e => {
-    state.minKb = Math.max(0, Number(e.target.value) || 0);
-    renderPreview();
-  });
-
-  el("optDateLayout").addEventListener("change", e => {
-    state.dateLayout = e.target.value;
+  const syncTemplate = () => {
     state.template = syncTemplateWithDateAndType(state.template, state.dateLayout, state.useType);
     el("templateInput").value = state.template;
     renderPresets();
     renderPreview();
+    flushSave();
+  };
+
+  el("optDateLayout").addEventListener("change", e => {
+    state.dateLayout = e.target.value;
+    syncTemplate();
   });
 
   el("optUseType").addEventListener("change", e => {
     state.useType = e.target.checked;
-    state.template = syncTemplateWithDateAndType(state.template, state.dateLayout, state.useType);
-    el("templateInput").value = state.template;
-    renderPresets();
-    renderPreview();
+    syncTemplate();
   });
 
-  document.querySelectorAll("#conflictGroup .radio-pill").forEach(btn => {
+  document.querySelectorAll("#conflictGroup .seg-btn").forEach(btn => {
     btn.addEventListener("click", () => {
       state.conflict = btn.dataset.conflict;
-      document.querySelectorAll("#conflictGroup .radio-pill").forEach(b => b.classList.toggle("active", b === btn));
+      renderFormValues();
+      flushSave();
     });
   });
 
-  el("newRuleAction").addEventListener("change", e => {
-    el("newRuleTemplate").disabled = e.target.value === "ignore";
+  document.querySelectorAll("#newRuleAction .seg-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      newRuleAction = btn.dataset.action;
+      renderNewRuleAction();
+    });
   });
 
-  el("addRuleBtn").addEventListener("click", async () => {
+  el("addRuleForm").addEventListener("submit", e => {
+    e.preventDefault();
     const pattern = el("newRulePattern").value.trim();
     if (!pattern) {
-      showToast("Enter a pattern", true);
+      showToast("Enter a site first", true);
+      el("newRulePattern").focus();
       return;
     }
-    const action = el("newRuleAction").value === "ignore" ? "ignore" : "custom";
-    const template = action === "ignore"
-      ? ""
-      : (el("newRuleTemplate").value.trim() || "{site}/{year}/{month}");
+    const action = RULE_ACTIONS.includes(newRuleAction) ? newRuleAction : "custom";
+    const template = action === "custom"
+      ? (el("newRuleTemplate").value.trim() || "{site}/{year}/{month}")
+      : "";
 
     state.rules.unshift({ id: nextRuleId(), enabled: true, pattern, action, template });
     el("newRulePattern").value = "";
-    await persist("Rule added");
     renderRules();
     renderPreview();
+    flushSave();
+    showToast(`${ACTION_META[action].label} rule added for ${pattern}`);
   });
 
-  el("testExtInput").addEventListener("input", renderTypes);
-
-  el("saveBtn").addEventListener("click", () => persist("Saved"));
+  el("testExtInput").addEventListener("input", renderTypeMatch);
 
   el("resetBtn").addEventListener("click", async () => {
+    if (!window.confirm("Reset all SiteSort settings, rules and file types to their defaults?")) return;
+    clearTimeout(saveTimer);
     state = await resetSettings();
+    lastSavedJson = JSON.stringify(state);
     renderAll();
     showToast("Defaults restored");
   });
@@ -485,8 +601,9 @@ function bindEvents() {
     document.body.appendChild(a);
     a.click();
     a.remove();
-    URL.revokeObjectURL(url);
-    showToast("Exported");
+    // Revoking synchronously can abort the download before Firefox has read the blob.
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    showToast("Settings exported");
   });
 
   el("importBtn").addEventListener("click", () => el("importFileInput").click());
@@ -495,11 +612,16 @@ function bindEvents() {
     if (!file) return;
     try {
       const parsed = JSON.parse(await file.text());
-      state = await saveSettings(normalizeSettings(parsed));
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("not an object");
+      // Keep the current pause state; an old export shouldn't silently pause or resume sorting.
+      const incoming = normalizeSettings(parsed);
+      for (const key of RUNTIME_FIELDS) incoming[key] = state[key];
+      state = incoming;
+      await flushSave();
       renderAll();
-      showToast("Imported");
+      showToast("Settings imported");
     } catch {
-      showToast("Invalid JSON", true);
+      showToast("That file isn't valid SiteSort JSON", true);
     } finally {
       e.target.value = "";
     }
@@ -508,37 +630,46 @@ function bindEvents() {
   document.addEventListener("keydown", e => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
       e.preventDefault();
-      persist("Saved");
+      flushSave();
     }
+  });
+
+  window.addEventListener("beforeunload", () => {
+    if (saveTimer) flushSave();
   });
 
   browser.storage.onChanged.addListener((changes, area) => {
-    if (area === "local" && changes[STORAGE_KEY]?.newValue) {
-      state = normalizeSettings(changes[STORAGE_KEY].newValue);
-      renderAll();
-    }
-  });
-}
+    const incoming = area === "local" ? changes[STORAGE_KEY]?.newValue : null;
+    if (!incoming) return;
+    const next = normalizeSettings(incoming);
+    const nextJson = JSON.stringify(next);
+    if (nextJson === lastSavedJson) return; // Echo of our own save.
+    lastSavedJson = nextJson;
 
-function renderAll() {
-  renderGlobalStatus();
-  renderFormValues();
-  renderPresets();
-  renderPreview();
-  renderRules();
-  renderTypes();
+    if (saveTimer) {
+      // The user has unsaved edits here: only take the pause state from elsewhere, keep their edits.
+      for (const key of RUNTIME_FIELDS) state[key] = next[key];
+      renderGlobalStatus();
+      renderPreview();
+      return;
+    }
+    state = next;
+    renderAll();
+  });
 }
 
 async function init() {
+  hydrateIcons();
+  el("brandVer").textContent = `Version ${browser.runtime.getManifest().version}`;
+
   const sampleSel = el("sampleSelect");
-  PREVIEW_SAMPLES.forEach(s => {
-    sampleSel.add(new Option(s.label, s.id));
-  });
+  PREVIEW_SAMPLES.forEach(s => sampleSel.add(new Option(s.label, s.id)));
   sampleSel.value = selectedSampleId;
 
-  formatTodayBadge();
   renderTokens();
+  renderNewRuleAction();
   state = await loadSettings();
+  lastSavedJson = JSON.stringify(state);
   bindEvents();
   renderAll();
 }
