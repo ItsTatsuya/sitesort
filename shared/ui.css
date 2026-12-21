@@ -81,6 +81,14 @@ html, body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Pages start with body.preload so switches etc. don't animate from their default to the stored
+   state on open; the class is removed after the first rendered frame. */
+.preload *,
+.preload *::before,
+.preload *::after {
+  transition: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     transition: none !important;
